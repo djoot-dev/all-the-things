@@ -1,0 +1,52 @@
+# All the Things
+
+A modular, Windows-first cross-platform desktop dev hub built with **Tauri v2 + Vue 3 + TypeScript**.
+
+Instead of juggling multiple terminal tabs for services, scripts, interactive shells, and local dev tools, **All the Things** brings them into a single themeable hub where every feature is a plugin built on top of a small, domain-agnostic host API.
+
+## Highlights
+
+- **Plugin-first architecture** — Services, interactive terminals, and script proxies all use the same `@all-the-things/plugin-sdk` contract.
+- **Domain-agnostic core** — The shell and Rust backend provide only generic OS primitives (`process`, `pty`, `fs`, `net`, `events`, `config`, `storage`, `secrets`, `ui`, `plugins`).
+- **Real interactive terminals** — `portable-pty` (ConPTY on Windows, native PTY on Unix) with `@xterm/xterm`, batched output, and bounded scrollback buffers.
+- **Reliable process cleanup** — Windows Job Objects (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) and Unix process groups ensure child process trees exit cleanly.
+- **Built-in theming** — Semantic CSS tokens mapped with Tailwind CSS v4 (`dark`, `midnight`, `light` via `data-theme`) inherited automatically by plugins and terminals.
+- **Workspace config** — Declarative `all-the-things.yaml` with gitignored `all-the-things.local.yaml` overrides; each plugin owns its own config section.
+
+## Repository Structure
+
+```text
+all-the-things/
+├── apps/
+│   └── desktop/          # Tauri v2 + Vue 3 host shell & domain-agnostic Rust backend
+├── packages/
+│   └── plugin-sdk/       # @all-the-things/plugin-sdk (manifest, HostAPI, definePlugin)
+└── plugins/              # First-party plugins using the public SDK
+    ├── services/         # Grouped service runner, launchSettings.json, inline logs & actions
+    ├── terminals/        # Interactive PTY terminal sessions
+    └── script-proxy/     # Traffic override rules & isolated browser launcher (WIP)
+```
+
+See [AGENTS.md](./AGENTS.md) for architectural rules and conventions.
+
+## Getting Started
+
+Prerequisites: **Bun**, **Node.js**, and **Rust** (plus platform prerequisites for [Tauri v2](https://v2.tauri.app/start/prerequisites/)).
+
+```bash
+bun install
+bun run tauri dev    # Run the desktop app
+bun run dev          # Frontend-only shell preview
+bun run typecheck    # Typecheck all workspaces (TypeScript 7 + @vue/content-mapper)
+bun run build        # Typecheck and build the desktop frontend
+```
+
+## Configuration
+
+- `all-the-things.yaml` — Shared workspace configuration (`workspace`, `enabledPlugins`, and per-plugin config under `plugins.<id>`).
+- `all-the-things.local.yaml` — Gitignored personal overrides.
+- Secrets belong in `.env.local` or the OS keychain (`host.secrets`), not YAML.
+
+## Status
+
+Early active development / prototype. Contributions and plugin experiments are welcome.

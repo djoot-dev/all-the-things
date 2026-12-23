@@ -1,0 +1,327 @@
+<script setup lang="ts">
+import { onMounted } from "vue";
+import {
+  Boxes,
+  ExternalLink,
+  AlertTriangle,
+  Play,
+  Square,
+  RotateCw,
+  ScrollText,
+  Copy,
+  Trash2,
+} from "@lucide/vue";
+import {
+  applyProfile,
+  clearLogs,
+  getServicesHost,
+  loadServices,
+  refreshPorts,
+  restartService,
+  runServiceAction,
+  serviceState,
+  startGroup,
+  startService,
+  stopGroup,
+  stopService,
+  toggleLogs,
+  type ManagedServiceItem,
+  type ServiceStatus,
+} from "../service-runner";
+
+function statusDotClass(status: ServiceStatus): string {
+  switch (status) {
+    case "running":
+      return "bg-status-ok";
+    case "starting":
+      return "bg-status-warn animate-pulse";
+    case "error":
+      return "bg-status-error";
+    default:
+      return "bg-text-muted/40";
+  }
+}
+
+function statusBadgeClass(status: ServiceStatus): string {
+  switch (status) {
+    case "running":
+      return "bg-status-ok/15 text-status-ok";
+    case "starting":
+      return "bg-status-warn/15 text-status-warn";
+    case "error":
+      return "bg-status-error/15 text-status-error";
+    default:
+      return "border border-border-subtle text-text-muted";
+  }
+}
+
+function onProfileChange(item: ManagedServiceItem, event: Event) {
+  const select = event.target as HTMLSelectElement;
+  applyProfile(item, select.value);
+  void refreshPorts(item.ports);
+}
+
+function openExternal(url: string) {
+  const host = getServicesHost();
+  void host?.ui.openExternal(url);
+}
+
+async function copyLogs(item: ManagedServiceItem) {
+  const text = item.logs.map((line) => line.text).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    getServicesHost()?.ui.notify({
+      level: "info",
+      title: `Copied logs for ${item.config.id}`,
+    });
+  } catch {
+    getServicesHost()?.ui.notify({
+      level: "error",
+      title: "Could not copy logs to clipboard",
+    });
+  }
+}
+
+onMounted(() => {
+  void loadServices();
+});
+</script>
+
+<template>
+  <div class="flex h-full flex-col gap-6 p-6">
+    <div class="flex items-center gap-2">
+      <Boxes class="h-5 w-5 text-accent" />
+      <h1 class="text-lg font-semibold text-text-primary">Services</h1>
+    </div>
+
+    <div
+      v-if="serviceState.groups.length === 0"
+      class="rounded-lg border border-dashed border-border-subtle bg-surface-elevated p-6 text-sm text-text-muted"
+    >
+      No services configured yet. Add entries under
+      <code class="font-mono">plugins.services.groups</code> in
+      <code class="font-mono">all-the-things.yaml</code>.
+    </div>
+
+    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div
+        v-for="group in serviceState.groups"
+        :key="group.name"
+        class="rounded-lg border border-border-subtle bg-surface-elevated p-4"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <h2 class="pl-1 text-xs font-semibold tracking-wider text-text-muted uppercase">
+            {{ group.name }}
+          </h2>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+              @click="void startGroup(group.name)"
+            >
+              <Play class="h-3 w-3" />
+              <span>Start All</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-status-error"
+              @click="void stopGroup(group.name)"
+            >
+              <Square class="h-3 w-3" />
+              <span>Stop All</span>
+            </button>
+          </div>
+        </div>
+
+        <ul class="mt-3 flex flex-col gap-2">
+          <li
+            v-for="item in group.items"
+            :key="item.config.id"
+            class="flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-base px-3 py-2.5 text-xs"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="h-2 w-2 shrink-0 rounded-full"
+                    :class="statusDotClass(item.status)"
+                  />
+                  <span class="truncate font-medium text-text-primary">{{ item.config.id }}</span>
+                  <span
+                    class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium capitalize"
+                    :class="statusBadgeClass(item.status)"
+                  >
+                    {{ item.status }}
+                  </span>
+                </div>
+                <div
+                  v-if="item.commandDisplay"
+                  class="mt-0.5 truncate pl-4 font-mono text-[11px] text-text-muted"
+                >
+                  {{ item.commandDisplay }}
+                </div>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <select
+                  v-if="item.resolved && item.resolved.availableProfiles.length > 1"
+                  :value="item.resolved.profileName"
+                  :disabled="item.status === 'running' || item.status === 'starting'"
+                  class="mr-1 rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 text-[11px] text-text-primary focus:outline-none disabled:opacity-50"
+                  @change="onProfileChange(item, $event)"
+                >
+                  <option
+                    v-for="profile in item.resolved.availableProfiles"
+                    :key="profile"
+                    :value="profile"
+                  >
+                    {{ profile }}
+                  </option>
+                </select>
+
+                <button
+                  type="button"
+                  class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-status-ok disabled:pointer-events-none disabled:opacity-40"
+                  title="Start"
+                  :disabled="item.status === 'running' || item.status === 'starting'"
+                  @click="void startService(item.config.id)"
+                >
+                  <Play class="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-status-error disabled:pointer-events-none disabled:opacity-40"
+                  title="Stop"
+                  :disabled="item.status !== 'running' && item.status !== 'starting'"
+                  @click="void stopService(item.config.id)"
+                >
+                  <Square class="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+                  title="Restart"
+                  :disabled="item.status === 'starting'"
+                  @click="void restartService(item.config.id)"
+                >
+                  <RotateCw class="h-3 w-3" />
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated transition-colors hover:bg-surface-hover"
+                  :class="item.expanded ? 'border-accent/50 text-accent' : 'text-text-muted hover:text-text-primary'"
+                  title="Toggle logs"
+                  @click="toggleLogs(item.config.id)"
+                >
+                  <ScrollText class="h-3 w-3" />
+                </button>
+
+                <button
+                  v-if="item.openUrl"
+                  type="button"
+                  class="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                  :title="item.openUrl"
+                  @click="openExternal(item.openUrl)"
+                >
+                  <ExternalLink class="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="item.configError || item.error"
+              class="flex items-start gap-1.5 pl-4 text-[11px] text-status-error"
+            >
+              <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
+              <span>{{ item.error ?? item.configError }}</span>
+            </div>
+
+            <div v-if="item.ports.length > 0" class="flex flex-wrap items-center gap-1.5 pl-4">
+              <span
+                v-for="port in item.ports"
+                :key="port"
+                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px]"
+                :class="
+                  serviceState.openPorts[port]
+                    ? 'bg-status-ok/15 text-status-ok'
+                    : 'border border-border-subtle text-text-muted'
+                "
+              >
+                <span
+                  class="h-1.5 w-1.5 rounded-full"
+                  :class="serviceState.openPorts[port] ? 'bg-status-ok' : 'bg-text-muted/50'"
+                />
+                :{{ port }}
+              </span>
+            </div>
+
+            <div
+              v-if="item.actions.length > 0"
+              class="flex flex-wrap items-center gap-2 pl-4"
+            >
+              <button
+                v-for="action in item.actions"
+                :key="action.id"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-50"
+                :class="action.status === 'error' ? 'border-status-error/50 text-status-error' : ''"
+                :title="action.error ?? [action.config.command, ...(action.config.args ?? [])].join(' ')"
+                :disabled="action.status === 'running'"
+                @click="void runServiceAction(item.config.id, action.id)"
+              >
+                <span
+                  v-if="action.status === 'running'"
+                  class="h-1.5 w-1.5 animate-pulse rounded-full bg-status-warn"
+                />
+                <span>{{ action.config.label }}</span>
+              </button>
+            </div>
+
+            <div
+              v-if="item.expanded"
+              class="mt-1 overflow-hidden rounded-md border border-border-subtle bg-term-bg"
+            >
+              <div
+                class="flex items-center justify-between border-b border-border-subtle bg-surface-elevated/60 px-2.5 py-1 text-[10px] text-text-muted"
+              >
+                <span>Logs ({{ item.logs.length }} lines)</span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 hover:bg-surface-hover hover:text-text-primary"
+                    title="Copy logs"
+                    @click="void copyLogs(item)"
+                  >
+                    <Copy class="h-2.5 w-2.5" />
+                    <span>Copy</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 hover:bg-surface-hover hover:text-status-error"
+                    title="Clear logs"
+                    @click="clearLogs(item.config.id)"
+                  >
+                    <Trash2 class="h-2.5 w-2.5" />
+                    <span>Clear</span>
+                  </button>
+                </div>
+              </div>
+              <div
+                class="flex max-h-64 flex-col gap-0.5 overflow-y-auto p-2.5 font-mono text-[11px] leading-relaxed text-term-fg"
+              >
+                <span v-if="item.logs.length === 0" class="text-text-muted">No output yet.</span>
+                <div
+                  v-for="(line, idx) in item.logs"
+                  :key="idx"
+                  class="whitespace-pre-wrap break-all"
+                  :class="line.stream === 'stderr' ? 'text-status-error' : ''"
+                >{{ line.text }}</div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</template>

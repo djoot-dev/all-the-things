@@ -1,0 +1,127 @@
+import { markRaw, reactive, type Component } from "vue";
+import type { DevHubPlugin, HomeCardState, PluginManifest } from "@all-the-things/plugin-sdk";
+import { createScopedHost, type HostContext, type ScopedHost } from "./host-api";
+
+export type PluginStatus = "pending" | "active" | "error" | "disabled";
+
+export interface LoadedPluginRecord {
+  manifest: PluginManifest;
+  status: PluginStatus;
+  error?: string;
+  homeCardState?: HomeCardState;
+  homeCard?: Component;
+  view?: Component;
+  settings?: Component;
+  statusBar?: Component;
+}
+
+export class PluginRegistry {
+  readonly records = reactive<Map<string, LoadedPluginRecord>>(new Map());
+  private instances = new Map<string, DevHubPlugin>();
+  private hosts = new Map<string, ScopedHost>();
+  private ctx: HostContext;
+
+  constructor(ctx: HostContext) {
+    this.ctx = ctx;
+  }
+
+  has(pluginId: string): boolean {
+    return this.records.has(pluginId);
+  }
+
+  list(): LoadedPluginRecord[] {
+    return Array.from(this.records.values());
+  }
+
+  sidebarItems(): LoadedPluginRecord[] {
+    return this.list()
+      .filter((r) => r.manifest.contributes?.sidebar)
+      .sort(
+        (a, b) =>
+          (a.manifest.contributes?.sidebar?.order ?? 100) -
+          (b.manifest.contributes?.sidebar?.order ?? 100),
+      );
+  }
+
+  async register(plugin: DevHubPlugin): Promise<void> {
+    const { manifest } = plugin;
+    this.instances.set(manifest.id, plugin);
+    this.records.set(manifest.id, {
+      manifest,
+      status: "pending",
+    });
+    await this.activate(manifest.id);
+  }
+
+  async activate(pluginId: string): Promise<void> {
+    const plugin = this.instances.get(pluginId);
+    const record = this.records.get(pluginId);
+    if (!plugin || !record) return;
+
+    const scoped = createScopedHost(plugin.manifest, this.ctx);
+    this.hosts.set(pluginId, scoped);
+
+    try {
+      await plugin.activate(scoped.api);
+
+      if (plugin.ui?.homeCard) {
+        const mod = await plugin.ui.homeCard();
+        record.homeCard = markRaw(mod.default as Component);
+      }
+      if (plugin.ui?.view) {
+        const mod = await plugin.ui.view();
+        record.view = markRaw(mod.default as Component);
+      }
+      if (plugin.ui?.settings) {
+        const mod = await plugin.ui.settings();
+        record.settings = markRaw(mod.default as Component);
+      }
+      if (plugin.ui?.statusBar) {
+        const mod = await plugin.ui.statusBar();
+        record.statusBar = markRaw(mod.default as Component);
+      }
+
+      record.status = "active";
+      record.error = undefined;
+    } catch (err) {
+      await scoped.dispose();
+      this.hosts.delete(pluginId);
+      record.status = "error";
+      record.error = err instanceof Error ? err.message : String(err);
+      console.error(`[PluginRegistry] failed to activate "${pluginId}"`, err);
+    }
+  }
+
+  setHomeCard(pluginId: string, state: HomeCardState | null): void {
+    const record = this.records.get(pluginId);
+    if (!record) return;
+    record.homeCardState = state ?? undefined;
+  }
+
+  async deactivate(pluginId: string): Promise<void> {
+    const plugin = this.instances.get(pluginId);
+    const record = this.records.get(pluginId);
+    const host = this.hosts.get(pluginId);
+
+    try {
+      await plugin?.deactivate?.();
+    } catch (err) {
+      console.error(`[PluginRegistry] deactivate error in "${pluginId}"`, err);
+    }
+
+    if (host) {
+      await host.dispose();
+      this.hosts.delete(pluginId);
+    }
+
+    if (record) {
+      record.status = "disabled";
+      record.homeCardState = undefined;
+    }
+  }
+
+  async reload(pluginId: string): Promise<void> {
+    await this.deactivate(pluginId);
+    await this.activate(pluginId);
+  }
+}

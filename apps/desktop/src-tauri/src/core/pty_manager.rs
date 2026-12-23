@@ -1,0 +1,314 @@
+use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+use uuid::Uuid;
+
+use crate::platform::{self, ProcessGroupHandle};
+
+const BATCH_WINDOW: Duration = Duration::from_millis(8);
+const MAX_RING_BUFFER_BYTES: usize = 256 * 1024;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PtyCreateRequest {
+    pub plugin_id: String,
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+    #[serde(default)]
+    pub env: HashMap<String, String>,
+    pub label: Option<String>,
+    pub cols: Option<u16>,
+    pub rows: Option<u16>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PtySessionInfo {
+    pub id: String,
+    #[serde(rename = "pluginId")]
+    pub plugin_id: String,
+    pub command: String,
+    pub label: Option<String>,
+    pub cols: u16,
+    pub rows: u16,
+    pub running: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PtyDataPayload {
+    id: String,
+    data: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PtyExitPayload {
+    id: String,
+    code: Option<u32>,
+}
+
+struct RingBuffer {
+    data: String,
+    max_bytes: usize,
+}
+
+impl RingBuffer {
+    fn new(max_bytes: usize) -> Self {
+        Self {
+            data: String::new(),
+            max_bytes,
+        }
+    }
+
+    fn push(&mut self, chunk: &str) {
+        self.data.push_str(chunk);
+        if self.data.len() > self.max_bytes {
+            let excess = self.data.len() - self.max_bytes;
+            let mut cut = excess;
+            while cut < self.data.len() && !self.data.is_char_boundary(cut) {
+                cut += 1;
+            }
+            self.data.drain(..cut);
+        }
+    }
+}
+
+struct ManagedPty {
+    info: PtySessionInfo,
+    master: Box<dyn MasterPty + Send>,
+    writer: Box<dyn Write + Send>,
+    buffer: Arc<Mutex<RingBuffer>>,
+    group: Option<ProcessGroupHandle>,
+}
+
+pub struct PtyManager {
+    sessions: Arc<Mutex<HashMap<String, ManagedPty>>>,
+}
+
+impl PtyManager {
+    pub fn new() -> Self {
+        Self {
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub fn create(&self, app: AppHandle, req: PtyCreateRequest) -> Result<PtySessionInfo, String> {
+        let cols = req.cols.unwrap_or(100);
+        let rows = req.rows.unwrap_or(30);
+        let pty_system = native_pty_system();
+        let pair = pty_system
+            .openpty(PtySize {
+                rows,
+                cols,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(|e| format!("failed to open PTY: {}", e))?;
+
+        let shell_path = req
+            .env
+            .get("PATH")
+            .map(String::as_str)
+            .or(platform::cached_shell_path());
+        let executable = platform::resolve_executable(&req.command, shell_path);
+        let mut cmd = CommandBuilder::new(&executable);
+        cmd.args(&req.args);
+        if let Some(cwd) = &req.cwd {
+            cmd.cwd(cwd);
+        }
+        if let Some(path) = platform::cached_shell_path() {
+            cmd.env("PATH", path);
+        }
+        for (k, v) in &req.env {
+            cmd.env(k, v);
+        }
+
+        let mut child = pair
+            .slave
+            .spawn_command(cmd)
+            .map_err(|e| format!("failed to spawn PTY command '{}': {}", req.command, e))?;
+        drop(pair.slave);
+
+        let group = child.process_id().and_then(ProcessGroupHandle::assign_pid);
+        let reader = pair
+            .master
+            .try_clone_reader()
+            .map_err(|e| format!("failed to clone PTY reader: {}", e))?;
+        let writer = pair
+            .master
+            .take_writer()
+            .map_err(|e| format!("failed to take PTY writer: {}", e))?;
+
+        let id = Uuid::new_v4().to_string();
+        let info = PtySessionInfo {
+            id: id.clone(),
+            plugin_id: req.plugin_id,
+            command: req.command,
+            label: req.label,
+            cols,
+            rows,
+            running: true,
+        };
+
+        let buffer = Arc::new(Mutex::new(RingBuffer::new(MAX_RING_BUFFER_BYTES)));
+        self.sessions.lock().unwrap().insert(
+            id.clone(),
+            ManagedPty {
+                info: info.clone(),
+                master: pair.master,
+                writer,
+                buffer: buffer.clone(),
+                group,
+            },
+        );
+
+        let app_out = app.clone();
+        let id_out = id.clone();
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+
+        // Reader thread forwards PTY bytes without blocking flushes.
+        std::thread::spawn(move || {
+            let mut reader = reader;
+            let mut chunk = [0u8; 4096];
+
+            loop {
+                match reader.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        let text = String::from_utf8_lossy(&chunk[..n]).into_owned();
+                        buffer.lock().unwrap().push(&text);
+                        if tx.send(text).is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+
+        // Flusher thread emits small interactive output immediately and batches bursts.
+        std::thread::spawn(move || {
+            let mut pending = String::new();
+
+            loop {
+                let first = match rx.recv() {
+                    Ok(text) => text,
+                    Err(_) => break,
+                };
+                pending.push_str(&first);
+
+                let deadline = Instant::now() + BATCH_WINDOW;
+                while pending.len() < 16_384 {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        break;
+                    }
+                    match rx.recv_timeout(remaining) {
+                        Ok(more) => pending.push_str(&more),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+
+                if !pending.is_empty() {
+                    let _ = app_out.emit(
+                        "pty:data",
+                        PtyDataPayload {
+                            id: id_out.clone(),
+                            data: std::mem::take(&mut pending),
+                        },
+                    );
+                }
+            }
+        });
+
+        let sessions = self.sessions.clone();
+        let id_exit = id.clone();
+        std::thread::spawn(move || {
+            let code = child.wait().ok().map(|s| s.exit_code());
+            if let Some(session) = sessions.lock().unwrap().get_mut(&id_exit) {
+                session.info.running = false;
+            }
+            let _ = app.emit(
+                "pty:exit",
+                PtyExitPayload {
+                    id: id_exit,
+                    code,
+                },
+            );
+        });
+
+        Ok(info)
+    }
+
+    pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get_mut(id)
+            .ok_or_else(|| format!("PTY session '{}' not found", id))?;
+        session
+            .writer
+            .write_all(data.as_bytes())
+            .and_then(|_| session.writer.flush())
+            .map_err(|e| format!("failed to write PTY: {}", e))
+    }
+
+    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), String> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get_mut(id)
+            .ok_or_else(|| format!("PTY session '{}' not found", id))?;
+        session
+            .master
+            .resize(PtySize {
+                rows,
+                cols,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(|e| format!("failed to resize PTY: {}", e))?;
+        session.info.cols = cols;
+        session.info.rows = rows;
+        Ok(())
+    }
+
+    pub fn get_buffer(&self, id: &str) -> Result<String, String> {
+        let sessions = self.sessions.lock().unwrap();
+        let session = sessions
+            .get(id)
+            .ok_or_else(|| format!("PTY session '{}' not found", id))?;
+        let data = session.buffer.lock().unwrap().data.clone();
+        Ok(data)
+    }
+
+    pub fn kill(&self, id: &str) -> Result<(), String> {
+        let mut sessions = self.sessions.lock().unwrap();
+        if let Some(mut session) = sessions.remove(id) {
+            if let Some(group) = session.group.take() {
+                group.terminate();
+            }
+        }
+        Ok(())
+    }
+
+    pub fn list(&self, plugin_id: Option<&str>) -> Vec<PtySessionInfo> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .values()
+            .filter(|s| match plugin_id {
+                Some(pid) => s.info.plugin_id == pid,
+                None => true,
+            })
+            .map(|s| s.info.clone())
+            .collect()
+    }
+
+    pub fn kill_all(&self) {
+        let ids: Vec<String> = self.sessions.lock().unwrap().keys().cloned().collect();
+        for id in ids {
+            let _ = self.kill(&id);
+        }
+    }
+}

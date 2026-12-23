@@ -1,0 +1,36 @@
+workspace:
+  name: all-the-things
+  envFiles:
+    - .env.local
+
+enabledPlugins:
+  - services
+  - terminals
+  - script-proxy
+
+# Opaque to the core host; each plugin validates its own section.
+plugins:
+  services:
+    groups:
+      - name: Apps
+        items:
+          - id: swiper
+            command: bun
+            args:
+              - run
+              - dev
+            cwd: ../swiper
+            port: 5173
+            actions:
+              - label: Install
+                command: bun
+                args:
+                  - install
+    profiles: {}
+
+  terminals:
+    defaultShell: pwsh
+
+  script-proxy:
+    port: 8888
+    rules: []

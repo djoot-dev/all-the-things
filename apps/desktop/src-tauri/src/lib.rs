@@ -1,0 +1,61 @@
+mod commands;
+mod core;
+mod platform;
+
+use std::sync::Arc;
+use tauri::RunEvent;
+
+use core::config_store::ConfigStore;
+use core::process_manager::ProcessManager;
+use core::pty_manager::PtyManager;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub processes: Arc<ProcessManager>,
+    pub ptys: Arc<PtyManager>,
+    pub config: Arc<ConfigStore>,
+}
+
+pub fn run() {
+    let state = AppState {
+        processes: Arc::new(ProcessManager::new()),
+        ptys: Arc::new(PtyManager::new()),
+        config: Arc::new(ConfigStore::new()),
+    };
+
+    let shutdown_state = state.clone();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![
+            commands::process::process_spawn,
+            commands::process::process_write,
+            commands::process::process_kill,
+            commands::process::process_list,
+            commands::pty::pty_create,
+            commands::pty::pty_write,
+            commands::pty::pty_resize,
+            commands::pty::pty_get_buffer,
+            commands::pty::pty_kill,
+            commands::pty::pty_list,
+            commands::fs::fs_read_text,
+            commands::fs::fs_write_text,
+            commands::fs::fs_exists,
+            commands::net::net_is_port_open,
+            commands::net::net_find_free_port,
+            commands::config::config_load,
+            commands::config::config_get_plugin,
+            commands::config::config_set_plugin,
+            commands::config::config_open_file,
+            commands::config::get_platform_info,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building All the Things")
+        .run(move |_app, event| {
+            if let RunEvent::ExitRequested { .. } = event {
+                shutdown_state.ptys.kill_all();
+                shutdown_state.processes.kill_all();
+            }
+        });
+}

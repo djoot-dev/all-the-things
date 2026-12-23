@@ -1,0 +1,23 @@
+{
+  "name": "all-the-things",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "plugins/*"
+  ],
+  "scripts": {
+    "dev": "bun --filter @all-the-things/desktop dev",
+    "tauri": "bun --filter @all-the-things/desktop tauri",
+    "tauri:dev": "bun --filter @all-the-things/desktop tauri dev",
+    "tauri:build": "bun --filter @all-the-things/desktop tauri build",
+    "build": "bun --filter @all-the-things/desktop build",
+    "typecheck": "bun --filter '*' typecheck"
+  },
+  "devDependencies": {
+    "@vue/content-mapper": "^4.0.0-alpha.17",
+    "typescript": "^7.1.2"
+  }
+}

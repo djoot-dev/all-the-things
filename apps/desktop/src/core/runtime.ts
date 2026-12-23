@@ -1,0 +1,66 @@
+import type { InjectionKey } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import type { DevHubPlugin, Platform, WorkspaceInfo } from "@all-the-things/plugin-sdk";
+import { router } from "../router";
+import { useShellStore } from "../stores/shell";
+import { CommandRegistry } from "./command-registry";
+import { EventBus } from "./event-bus";
+import { PluginRegistry } from "./plugin-registry";
+
+export interface AppRuntime {
+  eventBus: EventBus;
+  commands: CommandRegistry;
+  registry: PluginRegistry;
+}
+
+export const RUNTIME_KEY: InjectionKey<AppRuntime> = Symbol("all-the-things-runtime");
+
+const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRuntime> {
+  const shell = useShellStore();
+  const eventBus = new EventBus();
+  const commands = new CommandRegistry();
+  const actions = new Map<string, (args?: unknown) => Promise<unknown>>();
+
+  if (isTauri()) {
+    try {
+      const info = await invoke<{ platform: Platform; cwd: string }>("get_platform_info");
+      const name = info.cwd.split(/[\\/]/).filter(Boolean).pop() ?? "workspace";
+      const ws: WorkspaceInfo = { name, path: info.cwd, platform: info.platform };
+      shell.workspace = ws;
+      const cfg = await invoke<{ path: string; workspace: { name: string } }>("config_load", {
+        workspacePath: info.cwd,
+      });
+      if (cfg.path) {
+        shell.workspace.path = cfg.path;
+      }
+      if (cfg.workspace?.name) {
+        shell.workspace.name = cfg.workspace.name;
+      }
+    } catch (err) {
+      console.warn("[runtime] failed to load initial workspace config", err);
+    }
+  }
+
+  const registry: PluginRegistry = new PluginRegistry({
+    workspace: shell.workspace,
+    eventBus,
+    commands,
+    actions,
+    isPluginInstalled: (id: string): boolean => registry.has(id),
+    navigate: (pluginId, subPath) => {
+      void router.push(subPath ? `/p/${pluginId}/${subPath}` : `/p/${pluginId}`);
+    },
+    notify: (pluginId, opts) => {
+      shell.pushToast(pluginId, opts);
+    },
+    getTheme: () => shell.theme,
+    onThemeChange: (cb) => shell.onThemeChange(cb),
+    setHomeCard: (pluginId, state) => registry.setHomeCard(pluginId, state),
+  });
+
+  await Promise.all(plugins.map((plugin) => registry.register(plugin)));
+
+  return { eventBus, commands, registry };
+}

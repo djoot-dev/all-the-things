@@ -1,0 +1,39 @@
+{
+  "name": "@all-the-things/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --runExternalCode --noEmit && vite build",
+    "typecheck": "tsc --runExternalCode --noEmit",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@all-the-things/plugin-sdk": "workspace:*",
+    "@all-the-things/plugin-services": "workspace:*",
+    "@all-the-things/plugin-terminals": "workspace:*",
+    "@all-the-things/plugin-script-proxy": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "@lucide/vue": "^1.96.0",
+    "pinia": "^4.1.1",
+    "reka-ui": "^2.12.0",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "tailwindcss": "^4.3.5",
+    "@vue/content-mapper": "^4.0.0-alpha.17",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
