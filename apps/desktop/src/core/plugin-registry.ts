@@ -46,6 +46,9 @@ export class PluginRegistry {
 
   async register(plugin: DevHubPlugin): Promise<void> {
     const { manifest } = plugin;
+    if (this.records.has(manifest.id)) {
+      throw new Error(`Plugin "${manifest.id}" is already registered.`);
+    }
     this.instances.set(manifest.id, plugin);
     this.records.set(manifest.id, {
       manifest,

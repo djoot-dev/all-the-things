@@ -2,7 +2,7 @@ import type { InjectionKey } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { DevHubPlugin, Platform, WorkspaceInfo } from "@all-the-things/plugin-sdk";
 import { router } from "../router";
-import { useShellStore } from "../stores/shell";
+import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
 import { CommandRegistry } from "./command-registry";
 import { EventBus } from "./event-bus";
 import { loadExternalPlugins } from "./external-plugins";
@@ -26,19 +26,21 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
 
   if (isTauri()) {
     try {
-      const info = await invoke<{ platform: Platform; cwd: string }>("get_platform_info");
+      const info = await invoke<{
+        platform: Platform;
+        cwd: string;
+        configDir: string;
+        pluginsDir: string;
+      }>("get_platform_info");
+      shell.configDir = info.configDir;
+      shell.pluginsDir = info.pluginsDir;
       const name = info.cwd.split(/[\\/]/).filter(Boolean).pop() ?? "workspace";
       const ws: WorkspaceInfo = { name, path: info.cwd, platform: info.platform };
       shell.workspace = ws;
-      const cfg = await invoke<{ path: string; workspace: { name: string } }>("config_load", {
+      const cfg = await invoke<LoadedWorkspacePayload>("config_load", {
         workspacePath: info.cwd,
       });
-      if (cfg.path) {
-        shell.workspace.path = cfg.path;
-      }
-      if (cfg.workspace?.name) {
-        shell.workspace.name = cfg.workspace.name;
-      }
+      shell.applyLoadedWorkspace(cfg);
     } catch (err) {
       console.warn("[runtime] failed to load initial workspace config", err);
     }

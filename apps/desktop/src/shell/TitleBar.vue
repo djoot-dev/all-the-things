@@ -1,25 +1,154 @@
 <script setup lang="ts">
-import { Search, Palette, Layers, FileCode } from "@lucide/vue";
-import { useShellStore } from "../stores/shell";
+import { inject, onMounted, onUnmounted, ref } from "vue";
+import {
+  Search,
+  Palette,
+  Layers,
+  FileCode,
+  ChevronDown,
+  Check,
+  Plus,
+} from "@lucide/vue";
+import { RUNTIME_KEY } from "../core/runtime";
+import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
 
+const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
+
+const menuOpen = ref(false);
+const showCreate = ref(false);
+const newName = ref("");
+const linkedPath = ref("");
+const createError = ref<string | null>(null);
+const menuRef = ref<HTMLElement | null>(null);
+
+function broadcastWorkspaceConfigs(payload: LoadedWorkspacePayload) {
+  for (const record of runtime.registry.list()) {
+    const id = record.manifest.id;
+    runtime.eventBus.emit(`config:${id}:changed`, payload.plugins[id]);
+  }
+}
+
+async function selectWorkspace(id: string) {
+  menuOpen.value = false;
+  if (id === shell.activeWorkspaceId) return;
+  const payload = await shell.switchWorkspace(id);
+  if (payload) broadcastWorkspaceConfigs(payload);
+}
+
+async function handleCreate() {
+  createError.value = null;
+  try {
+    const payload = await shell.createWorkspace(newName.value, linkedPath.value);
+    if (!payload) return;
+    broadcastWorkspaceConfigs(payload);
+    newName.value = "";
+    linkedPath.value = "";
+    showCreate.value = false;
+    menuOpen.value = false;
+  } catch (err) {
+    createError.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+function onClickOutside(e: MouseEvent) {
+  if (menuRef.value && !menuRef.value.contains(e.target as Node)) {
+    menuOpen.value = false;
+    showCreate.value = false;
+  }
+}
+
+onMounted(() => document.addEventListener("mousedown", onClickOutside));
+onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
 </script>
 
 <template>
   <header
     class="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface-elevated px-4"
   >
-    <div class="flex items-center gap-3 min-w-0">
+    <div class="flex min-w-0 items-center gap-3">
       <div class="flex items-center gap-2 font-semibold tracking-tight text-text-primary">
         <Layers class="h-4 w-4 text-accent" />
         <span>All the Things</span>
       </div>
       <span class="h-4 w-px bg-border-subtle" />
-      <span
-        class="truncate rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-muted"
-      >
-        {{ shell.workspace.name }}
-      </span>
+
+      <div ref="menuRef" class="relative">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 truncate rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary transition-colors hover:bg-surface-hover"
+          @click="menuOpen = !menuOpen"
+        >
+          <span class="max-w-40 truncate">{{ shell.workspace.name }}</span>
+          <ChevronDown class="h-3 w-3 text-text-muted" />
+        </button>
+
+        <div
+          v-if="menuOpen"
+          class="absolute top-full left-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated shadow-2xl"
+        >
+          <div class="flex flex-col p-1.5">
+            <div class="px-2 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase">
+              Workspaces
+            </div>
+            <button
+              v-for="ws in shell.workspaces"
+              :key="ws.id"
+              type="button"
+              class="flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
+              :class="ws.id === shell.activeWorkspaceId ? 'text-text-primary' : 'text-text-muted'"
+              @click="void selectWorkspace(ws.id)"
+            >
+              <span class="truncate">{{ ws.name }}</span>
+              <Check v-if="ws.id === shell.activeWorkspaceId" class="h-3.5 w-3.5 shrink-0 text-accent" />
+            </button>
+          </div>
+
+          <div class="border-t border-border-subtle p-1.5">
+            <button
+              v-if="!showCreate"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+              @click="showCreate = true"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span>New Workspace</span>
+            </button>
+
+            <form v-else class="flex flex-col gap-2 p-1" @submit.prevent="void handleCreate()">
+              <input
+                v-model="newName"
+                autofocus
+                type="text"
+                placeholder="Workspace name (e.g. Work)"
+                class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary focus:border-accent focus:outline-none"
+              />
+              <input
+                v-model="linkedPath"
+                type="text"
+                placeholder="Optional linked YAML path"
+                class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
+              />
+              <p v-if="createError" class="text-[11px] text-status-error">{{ createError }}</p>
+              <div class="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  class="rounded border border-border-subtle bg-surface-base px-2 py-1 text-[11px] text-text-muted hover:bg-surface-hover"
+                  @click="showCreate = false"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                >
+                  Create
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
     </div>
 
     <button
@@ -42,7 +171,7 @@ const shell = useShellStore();
       <button
         type="button"
         class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-        title="Open all-the-things.yaml"
+        title="Open workspace config YAML"
         @click="void shell.openWorkspaceConfig()"
       >
         <FileCode class="h-3.5 w-3.5" />

@@ -1,8 +1,9 @@
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::core::config_store::WorkspaceRegistry;
 use crate::platform;
 use crate::AppState;
 
@@ -10,6 +11,10 @@ use crate::AppState;
 pub struct PlatformInfo {
     pub platform: &'static str,
     pub cwd: String,
+    #[serde(rename = "configDir")]
+    pub config_dir: String,
+    #[serde(rename = "pluginsDir")]
+    pub plugins_dir: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -19,19 +24,63 @@ pub struct LoadedWorkspace {
     #[serde(rename = "enabledPlugins")]
     pub enabled_plugins: Vec<String>,
     pub plugins: std::collections::HashMap<String, Value>,
+    pub registry: WorkspaceRegistry,
 }
 
 #[tauri::command]
 pub fn config_load(
+    app: AppHandle,
     state: State<'_, AppState>,
     workspace_path: String,
 ) -> Result<LoadedWorkspace, String> {
-    let (root, cfg) = state.config.load(&workspace_path)?;
+    let fallback_dir = app.path().app_config_dir().ok();
+    let (root, cfg, registry) = state
+        .config
+        .init_and_load(&workspace_path, fallback_dir.as_deref())?;
     Ok(LoadedWorkspace {
         path: root.to_string_lossy().to_string(),
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
         plugins: cfg.plugins,
+        registry,
+    })
+}
+
+#[tauri::command]
+pub fn workspaces_list(state: State<'_, AppState>) -> WorkspaceRegistry {
+    state.config.list_workspaces()
+}
+
+#[tauri::command]
+pub fn workspace_create(
+    state: State<'_, AppState>,
+    name: String,
+    linked_config_path: Option<String>,
+) -> Result<LoadedWorkspace, String> {
+    let (root, cfg, registry) = state
+        .config
+        .create_workspace(&name, linked_config_path.as_deref())?;
+    Ok(LoadedWorkspace {
+        path: root.to_string_lossy().to_string(),
+        workspace: cfg.workspace,
+        enabled_plugins: cfg.enabled_plugins,
+        plugins: cfg.plugins,
+        registry,
+    })
+}
+
+#[tauri::command]
+pub fn workspace_switch(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<LoadedWorkspace, String> {
+    let (root, cfg, registry) = state.config.switch_workspace(&id)?;
+    Ok(LoadedWorkspace {
+        path: root.to_string_lossy().to_string(),
+        workspace: cfg.workspace,
+        enabled_plugins: cfg.enabled_plugins,
+        plugins: cfg.plugins,
+        registry,
     })
 }
 
@@ -59,12 +108,24 @@ pub fn config_open_file(app: AppHandle, state: State<'_, AppState>) -> Result<St
 }
 
 #[tauri::command]
-pub fn get_platform_info() -> PlatformInfo {
+pub fn get_platform_info(app: AppHandle) -> PlatformInfo {
     let cwd = std::env::current_dir()
         .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let config_dir = app
+        .path()
+        .app_config_dir()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let plugins_dir = app
+        .path()
+        .app_data_dir()
+        .map(|p| p.join("plugins").to_string_lossy().to_string())
         .unwrap_or_default();
     PlatformInfo {
         platform: platform::current_platform(),
         cwd,
+        config_dir,
+        plugins_dir,
     }
 }

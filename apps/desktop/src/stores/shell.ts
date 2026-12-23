@@ -3,25 +3,103 @@ import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { NotifyOptions, WorkspaceInfo } from "@all-the-things/plugin-sdk";
 
-export type AppTheme = "dark" | "midnight" | "light";
+export type AppTheme = "obsidian" | "phosphor" | "paper" | "cobalt" | "sage";
+export type SettingsSection = "appearance" | "workspace" | "plugins" | "shortcuts";
+
+export interface AppThemeMeta {
+  id: AppTheme;
+  label: string;
+  vibe: string;
+  swatches: {
+    base: string;
+    elevated: string;
+    accent: string;
+    text: string;
+  };
+}
+
+export const APP_THEMES: AppTheme[] = ["obsidian", "phosphor", "paper", "cobalt", "sage"];
+
+export const APP_THEME_META: AppThemeMeta[] = [
+  {
+    id: "obsidian",
+    label: "Obsidian & Amber",
+    vibe: "Warm dark studio with golden amber accent",
+    swatches: { base: "#12110f", elevated: "#1a1815", accent: "#e09f24", text: "#ece7dc" },
+  },
+  {
+    id: "phosphor",
+    label: "Phosphor & Slate",
+    vibe: "Cool dark slate with crisp emerald accent",
+    swatches: { base: "#111314", elevated: "#181b1c", accent: "#2bb673", text: "#e6e8e6" },
+  },
+  {
+    id: "paper",
+    label: "Warm Paper",
+    vibe: "Soft daylight surface with vermilion accent",
+    swatches: { base: "#f1eee7", elevated: "#fbfaf6", accent: "#d94e2a", text: "#1a1917" },
+  },
+  {
+    id: "cobalt",
+    label: "Cobalt Night",
+    vibe: "Neutral graphite with electric blue accent",
+    swatches: { base: "#101214", elevated: "#171a1e", accent: "#3b82f6", text: "#e7eaee" },
+  },
+  {
+    id: "sage",
+    label: "Muted Sage",
+    vibe: "Earthy low-contrast dark green-gray",
+    swatches: { base: "#181a18", elevated: "#202320", accent: "#7ea888", text: "#e9e7df" },
+  },
+];
+
+export const APP_THEME_LABELS: Record<AppTheme, string> = Object.fromEntries(
+  APP_THEME_META.map((m) => [m.id, m.label]),
+) as Record<AppTheme, string>;
 
 export interface ToastMessage extends NotifyOptions {
   id: number;
   pluginId: string;
 }
 
+export interface WorkspaceEntry {
+  id: string;
+  name: string;
+  configPath: string;
+}
+
+export interface WorkspaceRegistry {
+  active: string;
+  workspaces: WorkspaceEntry[];
+}
+
+export interface LoadedWorkspacePayload {
+  path: string;
+  workspace: { name: string };
+  plugins: Record<string, unknown>;
+  registry: WorkspaceRegistry;
+}
+
 const THEME_STORAGE_KEY = "att:theme";
 
 export const useShellStore = defineStore("shell", () => {
-  const initialTheme = (localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null) ?? "dark";
+  const stored = localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null;
+  const initialTheme: AppTheme = stored && APP_THEMES.includes(stored) ? stored : "obsidian";
   const theme = ref<AppTheme>(initialTheme);
   const commandPaletteOpen = ref(false);
+  const addPluginModalOpen = ref(false);
+  const settingsOpen = ref(false);
+  const settingsSection = ref<SettingsSection>("appearance");
   const toasts = ref<ToastMessage[]>([]);
   const workspace = ref<WorkspaceInfo>({
     name: "default-workspace",
     path: ".",
     platform: "windows",
   });
+  const workspaces = ref<WorkspaceEntry[]>([]);
+  const activeWorkspaceId = ref("default");
+  const configDir = ref("");
+  const pluginsDir = ref("");
 
   const themeListeners = new Set<(next: string) => void>();
   let nextToastId = 1;
@@ -34,9 +112,13 @@ export const useShellStore = defineStore("shell", () => {
   }
 
   function cycleTheme() {
-    const order: AppTheme[] = ["dark", "midnight", "light"];
-    const idx = order.indexOf(theme.value);
-    applyTheme(order[(idx + 1) % order.length]);
+    const idx = APP_THEMES.indexOf(theme.value);
+    applyTheme(APP_THEMES[(idx + 1) % APP_THEMES.length]);
+  }
+
+  function openSettings(section?: SettingsSection) {
+    if (section) settingsSection.value = section;
+    settingsOpen.value = true;
   }
 
   function onThemeChange(cb: (next: string) => void): () => void {
@@ -54,12 +136,19 @@ export const useShellStore = defineStore("shell", () => {
     toasts.value = toasts.value.filter((t) => t.id !== id);
   }
 
+  function applyLoadedWorkspace(payload: LoadedWorkspacePayload) {
+    if (payload.path) workspace.value.path = payload.path;
+    if (payload.workspace?.name) workspace.value.name = payload.workspace.name;
+    workspaces.value = payload.registry.workspaces;
+    activeWorkspaceId.value = payload.registry.active;
+  }
+
   async function openWorkspaceConfig() {
     if (!("__TAURI_INTERNALS__" in window)) {
       pushToast("shell", {
         level: "warn",
         title: "Desktop runtime required",
-        body: "Opening all-the-things.yaml requires the Tauri desktop app.",
+        body: "Opening workspace config requires the Tauri desktop app.",
       });
       return;
     }
@@ -74,18 +163,65 @@ export const useShellStore = defineStore("shell", () => {
     }
   }
 
+  async function switchWorkspace(id: string): Promise<LoadedWorkspacePayload | null> {
+    if (!("__TAURI_INTERNALS__" in window)) return null;
+    try {
+      const payload = await invoke<LoadedWorkspacePayload>("workspace_switch", { id });
+      applyLoadedWorkspace(payload);
+      return payload;
+    } catch (err) {
+      pushToast("shell", {
+        level: "error",
+        title: "Could not switch workspace",
+        body: err instanceof Error ? err.message : String(err),
+      });
+      return null;
+    }
+  }
+
+  async function createWorkspace(
+    name: string,
+    linkedConfigPath?: string,
+  ): Promise<LoadedWorkspacePayload | null> {
+    if (!("__TAURI_INTERNALS__" in window)) {
+      pushToast("shell", {
+        level: "warn",
+        title: "Desktop runtime required",
+        body: "Creating workspaces requires the Tauri desktop app.",
+      });
+      return null;
+    }
+    const payload = await invoke<LoadedWorkspacePayload>("workspace_create", {
+      name,
+      linkedConfigPath: linkedConfigPath?.trim() || null,
+    });
+    applyLoadedWorkspace(payload);
+    return payload;
+  }
+
   applyTheme(initialTheme);
 
   return {
     theme,
     commandPaletteOpen,
+    addPluginModalOpen,
+    settingsOpen,
+    settingsSection,
     toasts,
     workspace,
+    workspaces,
+    activeWorkspaceId,
+    configDir,
+    pluginsDir,
     applyTheme,
     cycleTheme,
+    openSettings,
     onThemeChange,
     pushToast,
     dismissToast,
+    applyLoadedWorkspace,
     openWorkspaceConfig,
+    switchWorkspace,
+    createWorkspace,
   };
 });

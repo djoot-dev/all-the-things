@@ -10,7 +10,7 @@ Instead of juggling multiple terminal tabs for services, scripts, interactive sh
 - **Domain-agnostic core** — The shell and Rust backend provide only generic OS primitives (`process`, `pty`, `fs`, `net`, `events`, `config`, `storage`, `secrets`, `ui`, `plugins`).
 - **Real interactive terminals** — `portable-pty` (ConPTY on Windows, native PTY on Unix) with `@xterm/xterm`, batched output, and bounded scrollback buffers.
 - **Reliable process cleanup** — Windows Job Objects (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) and Unix process groups ensure child process trees exit cleanly.
-- **Built-in theming** — Semantic CSS tokens mapped with Tailwind CSS v4 (`dark`, `midnight`, `light` via `data-theme`) inherited automatically by plugins and terminals.
+- **Built-in theming** — Semantic CSS tokens mapped with Tailwind CSS v4 (`obsidian`, `phosphor`, `paper`, `cobalt`, `sage` via `data-theme`) inherited automatically by plugins, terminals, and the app mark.
 - **Workspace config** — Declarative `all-the-things.yaml` with gitignored `all-the-things.local.yaml` overrides; each plugin owns its own config section.
 
 ## Repository Structure

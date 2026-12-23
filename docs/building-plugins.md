@@ -82,8 +82,8 @@ All subscriptions, commands, processes, and PTYs registered through `host` are a
 
 You can drop standalone plugins into either:
 
-- `~/.all-the-things/plugins/<id>/` — personal plugins available in every workspace
-- `<workspace>/.all-the-things/plugins/<id>/` — team plugins committed alongside `all-the-things.yaml` *(overrides user plugins with the same `id`)*
+- **OS app data `plugins/` directory** — personal plugins available in every workspace (`%APPDATA%\dev.allthethings.app\plugins` on Windows, `~/Library/Application Support/dev.allthethings.app/plugins` on macOS, `~/.local/share/dev.allthethings.app/plugins` on Linux)
+- `<workspace>/.all-the-things/plugins/<id>/` — optional workspace-local plugins placed alongside `all-the-things.yaml` *(overrides personal plugins with the same `id`)*
 
 Each folder only needs `manifest.json` and an ES module entry (`index.js` by default, or `manifest.entry`):
 

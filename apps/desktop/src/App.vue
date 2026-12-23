@@ -3,6 +3,8 @@ import TitleBar from "./shell/TitleBar.vue";
 import Sidebar from "./shell/Sidebar.vue";
 import StatusBar from "./shell/StatusBar.vue";
 import CommandPalette from "./shell/CommandPalette.vue";
+import AddPluginModal from "./shell/AddPluginModal.vue";
+import SettingsModal from "./shell/SettingsModal.vue";
 import ToastContainer from "./shell/ToastContainer.vue";
 </script>
 
@@ -17,6 +19,8 @@ import ToastContainer from "./shell/ToastContainer.vue";
     </div>
     <StatusBar />
     <CommandPalette />
+    <AddPluginModal />
+    <SettingsModal />
     <ToastContainer />
   </div>
 </template>

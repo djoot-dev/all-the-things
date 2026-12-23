@@ -1,0 +1,425 @@
+<script setup lang="ts">
+import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
+import {
+  Check,
+  FileCode,
+  FolderGit2,
+  Keyboard,
+  Palette,
+  Puzzle,
+  RefreshCw,
+  Search,
+  Settings,
+  X,
+} from "@lucide/vue";
+import { RUNTIME_KEY } from "../core/runtime";
+import {
+  APP_THEME_LABELS,
+  APP_THEME_META,
+  type SettingsSection,
+  useShellStore,
+} from "../stores/shell";
+import AppLogo from "../components/AppLogo.vue";
+
+const runtime = inject(RUNTIME_KEY)!;
+const shell = useShellStore();
+
+const searchQuery = ref("");
+const activePluginSettingsId = ref<string | null>(null);
+
+const plugins = computed(() => runtime.registry.list());
+const activePluginCount = computed(
+  () => plugins.value.filter((p) => p.status === "active").length,
+);
+
+const navItems = computed<
+  Array<{
+    id: SettingsSection;
+    label: string;
+    icon: typeof Settings;
+    keywords: string;
+    badge: string | null;
+  }>
+>(() => [
+  {
+    id: "appearance",
+    label: "Appearance",
+    icon: Palette,
+    keywords: "theme color palette obsidian phosphor paper cobalt sage dark light logo accent",
+    badge: null,
+  },
+  {
+    id: "workspace",
+    label: "Workspace",
+    icon: FolderGit2,
+    keywords: "config yaml path platform all-the-things.yaml",
+    badge: null,
+  },
+  {
+    id: "plugins",
+    label: "Plugins",
+    icon: Puzzle,
+    keywords: "modules extensions reload enable capabilities settings",
+    badge: plugins.value.length > 0 ? `${activePluginCount.value}` : null,
+  },
+  {
+    id: "shortcuts",
+    label: "Shortcuts",
+    icon: Keyboard,
+    keywords: "keyboard hotkeys command palette ctrl cmd escape",
+    badge: null,
+  },
+]);
+
+const filteredNavItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return navItems.value;
+  return navItems.value.filter(
+    (item) => item.label.toLowerCase().includes(q) || item.keywords.includes(q),
+  );
+});
+
+const activeSectionLabel = computed(
+  () => navItems.value.find((i) => i.id === shell.settingsSection)?.label ?? "Settings",
+);
+
+const isMac =
+  typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac");
+const modKey = isMac ? "⌘" : "Ctrl";
+
+const shortcuts = computed(() => [
+  { keys: `${modKey}+K`, action: "Open Command Palette" },
+  { keys: `${modKey}+,`, action: "Open Settings" },
+  { keys: "Esc", action: "Close active modal or palette" },
+]);
+
+watch(
+  () => shell.settingsOpen,
+  (open) => {
+    if (open) {
+      searchQuery.value = "";
+      activePluginSettingsId.value = null;
+    }
+  },
+);
+
+function close() {
+  shell.settingsOpen = false;
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+    e.preventDefault();
+    if (shell.settingsOpen) {
+      close();
+    } else {
+      shell.openSettings();
+    }
+  } else if (e.key === "Escape" && shell.settingsOpen) {
+    close();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKeyDown));
+onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="shell.settingsOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Settings"
+      @click.self="close"
+    >
+      <div
+        class="flex h-[min(560px,86vh)] w-full max-w-3xl overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated shadow-2xl"
+      >
+        <!-- Left Rail -->
+        <aside
+          class="flex w-52 shrink-0 flex-col border-r border-border-subtle bg-surface-base/70 p-3"
+        >
+          <div class="mb-3 flex items-center gap-2 px-1.5 text-sm font-semibold text-text-primary">
+            <Settings class="h-4 w-4 text-accent" />
+            <span>Settings</span>
+          </div>
+
+          <label class="relative mb-3 block">
+            <Search
+              class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+            />
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Filter settings..."
+              class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-2 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+          </label>
+
+          <nav class="flex-1 space-y-0.5 overflow-y-auto">
+            <button
+              v-for="item in filteredNavItems"
+              :key="item.id"
+              type="button"
+              class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
+              :class="
+                shell.settingsSection === item.id
+                  ? 'bg-surface-hover text-text-primary'
+                  : 'text-text-muted hover:bg-surface-hover/60 hover:text-text-primary'
+              "
+              @click="shell.settingsSection = item.id"
+            >
+              <span class="flex items-center gap-2 truncate">
+                <component
+                  :is="item.icon"
+                  class="h-3.5 w-3.5 shrink-0"
+                  :class="shell.settingsSection === item.id ? 'text-accent' : ''"
+                />
+                <span class="truncate">{{ item.label }}</span>
+              </span>
+              <span
+                v-if="item.badge"
+                class="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-muted"
+              >
+                {{ item.badge }}
+              </span>
+            </button>
+
+            <p
+              v-if="filteredNavItems.length === 0"
+              class="px-2 py-4 text-center text-xs text-text-muted"
+            >
+              No matching sections
+            </p>
+          </nav>
+
+          <div class="mt-2 border-t border-border-subtle pt-2.5 px-1.5 flex items-center gap-2">
+            <AppLogo class="h-5 w-5 shrink-0" cut-color="var(--surface-base)" />
+            <span class="truncate text-[11px] text-text-muted">
+              All the Things
+            </span>
+          </div>
+        </aside>
+
+        <!-- Right Pane -->
+        <div class="flex min-w-0 flex-1 flex-col">
+          <header
+            class="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5"
+          >
+            <h2 class="text-sm font-semibold text-text-primary">{{ activeSectionLabel }}</h2>
+            <button
+              type="button"
+              class="flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+              aria-label="Close settings"
+              @click="close"
+            >
+              <X class="h-4 w-4" />
+            </button>
+          </header>
+
+          <div class="min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
+            <!-- Appearance -->
+            <template v-if="shell.settingsSection === 'appearance'">
+              <div
+                class="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base p-4"
+              >
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <div
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-elevated"
+                  >
+                    <AppLogo class="h-8 w-8" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-text-primary">
+                      {{ APP_THEME_LABELS[shell.theme] }}
+                    </div>
+                    <div class="text-xs text-text-muted">
+                      Active theme — logo accent tile and terminals update automatically.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div class="text-xs font-medium text-text-muted">Theme</div>
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <button
+                    v-for="meta in APP_THEME_META"
+                    :key="meta.id"
+                    type="button"
+                    class="flex items-start justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
+                    :class="
+                      shell.theme === meta.id
+                        ? 'border-accent bg-surface-hover'
+                        : 'border-border-subtle bg-surface-base hover:bg-surface-hover/70'
+                    "
+                    @click="shell.applyTheme(meta.id)"
+                  >
+                    <div class="space-y-2 min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class="h-4 w-4 rounded-sm border border-black/15"
+                          :style="{ backgroundColor: meta.swatches.base }"
+                        />
+                        <span
+                          class="h-4 w-4 rounded-sm border border-black/15"
+                          :style="{ backgroundColor: meta.swatches.elevated }"
+                        />
+                        <span
+                          class="h-4 w-4 rounded-sm border border-black/15"
+                          :style="{ backgroundColor: meta.swatches.accent }"
+                        />
+                        <span
+                          class="h-4 w-4 rounded-sm border border-black/15"
+                          :style="{ backgroundColor: meta.swatches.text }"
+                        />
+                      </div>
+                      <div>
+                        <div class="text-xs font-semibold text-text-primary">{{ meta.label }}</div>
+                        <div class="text-[11px] text-text-muted">{{ meta.vibe }}</div>
+                      </div>
+                    </div>
+                    <span
+                      v-if="shell.theme === meta.id"
+                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-surface-base"
+                    >
+                      <Check class="h-3 w-3 stroke-[2.5]" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- Workspace -->
+            <template v-else-if="shell.settingsSection === 'workspace'">
+              <div class="space-y-3 rounded-lg border border-border-subtle bg-surface-base p-4 text-xs">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-text-muted">Name</span>
+                  <span class="font-medium text-text-primary">{{ shell.workspace.name }}</span>
+                </div>
+                <div class="h-px bg-border-subtle" />
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-text-muted">Path</span>
+                  <span class="truncate font-mono text-text-primary">{{ shell.workspace.path }}</span>
+                </div>
+                <div class="h-px bg-border-subtle" />
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-text-muted">Platform</span>
+                  <span class="capitalize text-text-primary">{{ shell.workspace.platform }}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base p-4">
+                <div>
+                  <div class="text-xs font-semibold text-text-primary">Workspace Config</div>
+                  <div class="mt-0.5 text-xs text-text-muted">
+                    Edit <code>all-the-things.yaml</code> to configure enabled plugins and defaults.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="flex shrink-0 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover"
+                  @click="void shell.openWorkspaceConfig()"
+                >
+                  <FileCode class="h-3.5 w-3.5" />
+                  <span>Open YAML</span>
+                </button>
+              </div>
+            </template>
+
+            <!-- Plugins -->
+            <template v-else-if="shell.settingsSection === 'plugins'">
+              <div v-if="plugins.length === 0" class="py-8 text-center text-xs text-text-muted">
+                No plugins registered.
+              </div>
+              <div v-else class="space-y-2.5">
+                <div
+                  v-for="record in plugins"
+                  :key="record.manifest.id"
+                  class="overflow-hidden rounded-lg border border-border-subtle bg-surface-base"
+                >
+                  <div class="flex items-center justify-between gap-3 p-3.5">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold text-text-primary">
+                          {{ record.manifest.name }}
+                        </span>
+                        <span class="font-mono text-[10px] text-text-muted">
+                          v{{ record.manifest.version }}
+                        </span>
+                        <span
+                          class="rounded px-1.5 py-0.5 text-[10px] font-medium capitalize"
+                          :class="
+                            record.status === 'active'
+                              ? 'bg-status-ok/15 text-status-ok'
+                              : record.status === 'error'
+                                ? 'bg-status-error/15 text-status-error'
+                                : 'bg-surface-hover text-text-muted'
+                          "
+                        >
+                          {{ record.status }}
+                        </span>
+                      </div>
+                      <p class="mt-0.5 truncate text-[11px] text-text-muted">
+                        {{ record.manifest.description }}
+                      </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                      <button
+                        v-if="record.settings"
+                        type="button"
+                        class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+                        @click="
+                          activePluginSettingsId =
+                            activePluginSettingsId === record.manifest.id
+                              ? null
+                              : record.manifest.id
+                        "
+                      >
+                        {{ activePluginSettingsId === record.manifest.id ? "Hide" : "Configure" }}
+                      </button>
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                        title="Reload plugin"
+                        @click="void runtime.registry.reload(record.manifest.id)"
+                      >
+                        <RefreshCw class="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    v-if="record.settings && activePluginSettingsId === record.manifest.id"
+                    class="border-t border-border-subtle bg-surface-elevated p-3.5"
+                  >
+                    <component :is="record.settings" :host="record.host" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Shortcuts -->
+            <template v-else-if="shell.settingsSection === 'shortcuts'">
+              <div class="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-base">
+                <div
+                  v-for="s in shortcuts"
+                  :key="s.keys"
+                  class="flex items-center justify-between gap-4 px-4 py-3 text-xs"
+                >
+                  <span class="text-text-primary">{{ s.action }}</span>
+                  <kbd
+                    class="rounded border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-text-muted"
+                  >
+                    {{ s.keys }}
+                  </kbd>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

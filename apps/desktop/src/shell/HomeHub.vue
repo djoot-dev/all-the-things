@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { useRouter } from "vue-router";
-import { AlertTriangle, RotateCw, Puzzle } from "@lucide/vue";
+import { AlertTriangle, RotateCw, Plus } from "@lucide/vue";
 import type { StatusTone } from "@all-the-things/plugin-sdk";
 import { RUNTIME_KEY } from "../core/runtime";
 import { resolvePluginIcon } from "../core/icons";
+import { useShellStore } from "../stores/shell";
 import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const router = useRouter();
+const shell = useShellStore();
 
 const cards = computed(() =>
   runtime.registry.list().filter((r) => r.manifest.contributes?.homeCard !== false),
@@ -45,9 +47,19 @@ async function reloadPlugin(pluginId: string) {
 
 <template>
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-    <div>
-      <h1 class="text-xl font-semibold tracking-tight text-text-primary">Home</h1>
-      <p class="mt-0.5 text-sm text-text-muted">Workspace modules and quick status</p>
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight text-text-primary">Home</h1>
+        <p class="mt-0.5 text-sm text-text-muted">Workspace modules and quick status</p>
+      </div>
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-accent/40 hover:bg-surface-hover"
+        @click="shell.addPluginModalOpen = true"
+      >
+        <Plus class="h-3.5 w-3.5" />
+        <span>Add Module</span>
+      </button>
     </div>
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -153,16 +165,6 @@ async function reloadPlugin(pluginId: string) {
           </div>
         </div>
       </template>
-
-      <div
-        class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-subtle bg-surface-elevated/40 p-5 text-center text-text-muted"
-      >
-        <Puzzle class="h-5 w-5" />
-        <div class="text-sm font-medium text-text-primary">+ Add Module</div>
-        <p class="text-xs text-text-muted">
-          Implement <code class="font-mono">@all-the-things/plugin-sdk</code> to extend the hub.
-        </p>
-      </div>
     </div>
   </div>
 </template>

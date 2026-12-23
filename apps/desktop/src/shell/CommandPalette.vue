@@ -27,10 +27,24 @@ const items = computed(() => {
   const all = [
     { id: "nav:home", label: "Go to Home Hub", group: "Navigation", run: () => void router.push("/") },
     {
+      id: "shell:new-plugin",
+      label: "New Plugin (Add Module)",
+      group: "Shell",
+      run: () => {
+        shell.addPluginModalOpen = true;
+      },
+    },
+    {
       id: "shell:open-config",
       label: "Open Workspace Config (all-the-things.yaml)",
       group: "Shell",
       run: () => void shell.openWorkspaceConfig(),
+    },
+    {
+      id: "shell:open-settings",
+      label: "Open Settings",
+      group: "Shell",
+      run: () => shell.openSettings(),
     },
     {
       id: "shell:cycle-theme",
