@@ -1,6 +1,6 @@
 # All the Things
 
-A modular, Windows-first cross-platform desktop dev hub built with **Tauri v2 + Vue 3 + TypeScript**.
+A modular, cross-platform desktop dev hub built with **Tauri v2 + Vue 3 + TypeScript**.
 
 Instead of juggling multiple terminal tabs for services, scripts, interactive shells, and local dev tools, **All the Things** brings them into a single themeable hub where every feature is a plugin built on top of a small, domain-agnostic host API.
 

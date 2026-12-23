@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidelines and architectural decisions for **All the Things** — a modular, Windows-first cross-platform desktop dev hub built with **Tauri + Vue 3 + TypeScript**.
+Guidelines and architectural decisions for **All the Things** — a modular, cross-platform desktop dev hub built with **Tauri + Vue 3 + TypeScript**.
 
 ## Core Principles
 
@@ -8,7 +8,7 @@ Guidelines and architectural decisions for **All the Things** — a modular, Win
 2. **Plugin-first architecture:** Every feature (Services, Terminals, Script Proxy, etc.) is implemented as a plugin conforming to the `@all-the-things/plugin-sdk` contract. Built-in plugins follow the same rules as future external plugins.
 3. **Strict boundaries:** Plugins may only import `@all-the-things/plugin-sdk` (and standard UI/utility dependencies). They must not import host internals or other plugins directly; use the event bus or `host.plugins.invoke(...)` for cross-plugin communication.
 4. **Fault isolation:** Plugin activation and runtime errors must be contained to that plugin (error state + reload action on its card) without crashing the host shell or terminating unrelated processes.
-5. **Windows-first, cross-platform always:** Daily target is Windows 10/11, while macOS and Linux must remain supported via isolated platform modules.
+5. **Cross-platform always:** Windows, macOS, and Linux are first-class targets supported via isolated platform modules.
 6. **Code comments:** Write concise comments describing the API contract and code behavior—not conversation history or speculative design notes.
 
 ## Planned Repository Structure
