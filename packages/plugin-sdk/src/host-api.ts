@@ -39,7 +39,9 @@ export interface ProcessHandle {
   kill(): Promise<void>;
 }
 
-export interface PtyOptions extends SpawnOptions {
+export interface PtyOptions extends Omit<SpawnOptions, "command"> {
+  /** Command to spawn; defaults to the user's configured system shell when omitted. */
+  command?: string;
   cols?: number;
   rows?: number;
 }
@@ -56,6 +58,7 @@ export interface PtySessionInfo {
 
 export interface PtySession {
   readonly id: string;
+  readonly command: string;
   write(data: string): void;
   resize(cols: number, rows: number): void;
   /** Returns recent buffered output retained across tab switches. */

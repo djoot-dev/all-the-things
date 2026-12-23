@@ -1,24 +1,46 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { Plus, Terminal } from "@lucide/vue";
-import { useHost, type PtySession, type Unsubscribe } from "@all-the-things/plugin-sdk";
+import { Plus, RotateCw, Terminal, X } from "@lucide/vue";
+import { useHost, type Unsubscribe } from "@all-the-things/plugin-sdk";
+import {
+  activeTabId,
+  closeTerminalTab,
+  createTerminalTab,
+  getActiveTab,
+  renameTerminalTab,
+  restartTerminalTab,
+  terminalTabs,
+  type TerminalTab,
+} from "../state";
 
 const host = useHost();
 
 const containerEl = ref<HTMLDivElement | null>(null);
-const statusText = ref("Ready");
+const errorText = ref<string | null>(null);
+const editingTabId = ref<string | null>(null);
+const editingTitle = ref("");
+const renameInputRef = ref<HTMLInputElement[] | null>(null);
 let term: XTerm | null = null;
 let fitAddon: FitAddon | null = null;
-let session: PtySession | null = null;
 let unsubTheme: Unsubscribe | undefined;
 let unsubSessionData: Unsubscribe | undefined;
-let unsubSessionExit: Unsubscribe | undefined;
 let termInputDisposable: { dispose(): void } | undefined;
 let resizeObserver: ResizeObserver | undefined;
+let attachToken = 0;
+
+const activeTab = computed(() => getActiveTab());
+
+const statusText = computed(() => {
+  if (errorText.value) return errorText.value;
+  const tab = activeTab.value;
+  if (!tab) return "Ready";
+  if (tab.running) return tab.command;
+  return `Exited (${tab.exitCode ?? "unknown"})`;
+});
 
 function readTerminalTheme() {
   const styles = getComputedStyle(document.documentElement);
@@ -29,47 +51,120 @@ function readTerminalTheme() {
   };
 }
 
-function cleanupSession() {
+function detachSessionView() {
   unsubSessionData?.();
   unsubSessionData = undefined;
-  unsubSessionExit?.();
-  unsubSessionExit = undefined;
-  session?.kill();
-  session = null;
 }
 
-async function spawnShell() {
+async function attachTab(tab: TerminalTab | undefined) {
   if (!term) return;
+  const token = ++attachToken;
+  detachSessionView();
+  errorText.value = null;
+  term.reset();
 
-  const defaultShell =
-    host.workspace.platform === "windows" ? "pwsh" : "/bin/zsh";
+  if (!tab) return;
 
   try {
-    cleanupSession();
-    term.reset();
-    session = await host.pty.create({
-      command: defaultShell,
-      cols: term.cols,
-      rows: term.rows,
-      label: defaultShell,
-    });
-    statusText.value = `Connected (${defaultShell})`;
-    unsubSessionData = session.onData((data) => term?.write(data));
-    unsubSessionExit = session.onExit((code) => {
-      statusText.value = `Exited (${code ?? "unknown"})`;
-    });
+    const buffered = await tab.session.getBuffer();
+    if (token !== attachToken || !term) return;
+    if (buffered) {
+      term.write(buffered);
+    }
+  } catch (err) {
+    if (token !== attachToken || !term) return;
+    const msg = err instanceof Error ? err.message : String(err);
+    term.writeln(`\x1b[33m[buffer]\x1b[0m ${msg}`);
+  }
+
+  if (token !== attachToken || !term) return;
+  unsubSessionData = tab.session.onData((data) => {
+    term?.write(data);
+  });
+  fitAddon?.fit();
+  if (tab.running) {
+    tab.session.resize(term.cols, term.rows);
+  }
+  if (!editingTabId.value) {
     term.focus();
+  }
+}
+
+async function selectTab(tabId: string) {
+  if (editingTabId.value === tabId) return;
+  if (activeTabId.value === tabId && unsubSessionData) return;
+  activeTabId.value = tabId;
+  await attachTab(terminalTabs.value.find((t) => t.id === tabId));
+}
+
+async function handleNewTab() {
+  if (!term) return;
+  errorText.value = null;
+  try {
+    const tab = await createTerminalTab(host, term.cols, term.rows);
+    await attachTab(tab);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    statusText.value = "Desktop runtime required for live PTY";
+    errorText.value = "Desktop runtime required for live PTY";
     term.writeln(`\x1b[33m[preview]\x1b[0m ${msg}`);
   }
 }
 
+async function handleRestartActive() {
+  if (!term) return;
+  const tab = activeTab.value;
+  if (!tab) {
+    await handleNewTab();
+    return;
+  }
+  errorText.value = null;
+  try {
+    const next = await restartTerminalTab(host, tab.id, term.cols, term.rows);
+    await attachTab(next ?? undefined);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    errorText.value = "Desktop runtime required for live PTY";
+    term.writeln(`\x1b[33m[preview]\x1b[0m ${msg}`);
+  }
+}
+
+async function handleCloseTab(tabId: string) {
+  if (editingTabId.value === tabId) {
+    editingTabId.value = null;
+  }
+  const wasActive = activeTabId.value === tabId;
+  closeTerminalTab(tabId);
+  if (wasActive) {
+    await attachTab(getActiveTab());
+  }
+}
+
+async function startRename(tab: TerminalTab) {
+  editingTabId.value = tab.id;
+  editingTitle.value = tab.title;
+  await nextTick();
+  const input = renameInputRef.value?.[0];
+  input?.focus();
+  input?.select();
+}
+
+function commitRename(tabId: string) {
+  if (editingTabId.value !== tabId) return;
+  renameTerminalTab(tabId, editingTitle.value);
+  editingTabId.value = null;
+  term?.focus();
+}
+
+function cancelRename() {
+  editingTabId.value = null;
+  term?.focus();
+}
+
 function handleResize() {
   fitAddon?.fit();
-  if (session && term) {
-    session.resize(term.cols, term.rows);
+  const tab = activeTab.value;
+  if (tab?.running && term) {
+    tab.session.resize(term.cols, term.rows);
   }
 }
 
@@ -90,7 +185,10 @@ onMounted(() => {
   fitAddon.fit();
 
   termInputDisposable = term.onData((data) => {
-    session?.write(data);
+    const tab = activeTab.value;
+    if (tab?.running) {
+      tab.session.write(data);
+    }
   });
 
   resizeObserver = new ResizeObserver(() => handleResize());
@@ -100,37 +198,122 @@ onMounted(() => {
     if (term) term.options.theme = readTerminalTheme();
   });
 
-  void spawnShell();
+  const existing = getActiveTab() ?? terminalTabs.value[0];
+  if (existing) {
+    activeTabId.value = existing.id;
+    void attachTab(existing);
+  } else {
+    void handleNewTab();
+  }
 });
 
 onBeforeUnmount(() => {
+  // Detach only the view listeners so PTY sessions remain alive across navigation.
+  attachToken++;
   resizeObserver?.disconnect();
   termInputDisposable?.dispose();
   unsubTheme?.();
-  cleanupSession();
+  detachSessionView();
   term?.dispose();
+  term = null;
 });
 </script>
 
 <template>
   <div class="flex h-full flex-col">
     <div
-      class="flex h-11 shrink-0 items-center justify-between border-b border-border-subtle bg-surface-elevated px-4"
+      class="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface-elevated px-3"
     >
-      <div class="flex items-center gap-2 text-sm font-medium text-text-primary">
-        <Terminal class="h-4 w-4 text-accent" />
-        <span>Interactive Terminal</span>
-        <span class="text-xs font-normal text-text-muted">{{ statusText }}</span>
+      <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div
+          v-for="tab in terminalTabs"
+          :key="tab.id"
+          class="group flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors"
+          :class="
+            tab.id === activeTabId
+              ? 'border-border-subtle bg-surface-base text-text-primary'
+              : 'border-transparent text-text-muted hover:bg-surface-hover hover:text-text-primary'
+          "
+          @click="selectTab(tab.id)"
+        >
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            :class="tab.running ? 'bg-status-ok' : 'bg-text-muted/50'"
+          />
+          <Terminal class="h-3.5 w-3.5 shrink-0 text-accent" />
+          <input
+            v-if="editingTabId === tab.id"
+            ref="renameInputRef"
+            v-model="editingTitle"
+            type="text"
+            class="w-28 rounded border border-accent bg-surface-elevated px-1 py-0.5 text-xs text-text-primary outline-none"
+            @click.stop
+            @keydown.enter.prevent="commitRename(tab.id)"
+            @keydown.escape.prevent="cancelRename"
+            @blur="commitRename(tab.id)"
+          />
+          <span
+            v-else
+            class="max-w-36 truncate"
+            title="Double-click to rename"
+            @dblclick.stop="startRename(tab)"
+          >
+            {{ tab.title }}
+          </span>
+          <button
+            type="button"
+            class="ml-0.5 rounded p-0.5 text-text-muted opacity-60 hover:bg-surface-hover hover:text-text-primary hover:opacity-100"
+            title="Close terminal"
+            @click.stop="handleCloseTab(tab.id)"
+          >
+            <X class="h-3 w-3" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-primary"
+          title="New terminal"
+          @click="handleNewTab"
+        >
+          <Plus class="h-4 w-4" />
+        </button>
       </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <span class="hidden max-w-52 truncate text-xs text-text-muted sm:inline">
+          {{ statusText }}
+        </span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary hover:bg-surface-hover"
+          @click="handleRestartActive"
+        >
+          <RotateCw class="h-3.5 w-3.5" />
+          <span>Restart</span>
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-if="terminalTabs.length === 0"
+      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-term-bg text-sm text-text-muted"
+    >
+      <p>No active terminal sessions.</p>
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary hover:bg-surface-hover"
-        @click="spawnShell"
+        class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary hover:bg-surface-hover"
+        @click="handleNewTab"
       >
         <Plus class="h-3.5 w-3.5" />
-        <span>Restart Shell</span>
+        <span>New Terminal</span>
       </button>
     </div>
-    <div ref="containerEl" class="min-h-0 flex-1 bg-term-bg p-2" />
+
+    <div
+      ref="containerEl"
+      class="min-h-0 flex-1 bg-term-bg p-2"
+      :class="{ hidden: terminalTabs.length === 0 }"
+    />
   </div>
 </template>

@@ -1,4 +1,5 @@
 import { definePlugin } from "@all-the-things/plugin-sdk";
+import { disposeTerminalTabs, setTerminalsHost } from "./state";
 
 export default definePlugin({
   manifest: {
@@ -16,12 +17,14 @@ export default definePlugin({
   },
 
   activate(host) {
-    host.ui.setHomeCard({
-      badge: { label: "PTY", tone: "neutral" },
-    });
+    setTerminalsHost(host);
     host.ui.registerCommand("new-shell", () => {
       host.ui.navigate("terminals");
     });
+  },
+
+  deactivate() {
+    disposeTerminalTabs();
   },
 
   ui: {

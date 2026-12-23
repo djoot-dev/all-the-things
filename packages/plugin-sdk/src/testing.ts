@@ -32,8 +32,9 @@ export function createMockHost(overrides: Partial<HostAPI> = {}): HostAPI {
       kill: async () => {},
     },
     pty: {
-      create: async () => ({
+      create: async (opts) => ({
         id: "mock-pty",
+        command: opts.command ?? "/bin/sh",
         write: noop,
         resize: noop,
         getBuffer: async () => "",

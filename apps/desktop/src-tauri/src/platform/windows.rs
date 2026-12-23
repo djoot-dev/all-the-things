@@ -72,6 +72,19 @@ impl Drop for ProcessGroupHandle {
 /// Applies Windows-specific spawn flags for child processes.
 pub fn configure_command(_cmd: &mut Command) {}
 
+/// Returns the preferred interactive shell on Windows (`pwsh` if available, else `COMSPEC`).
+pub fn default_shell() -> String {
+    let resolved = super::resolve_executable("pwsh", user_shell_path().as_deref());
+    if resolved != "pwsh" {
+        return resolved;
+    }
+    std::env::var("COMSPEC")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "powershell.exe".to_string())
+}
+
 /// Windows inherits the user environment directly from the shell/explorer.
 pub fn user_shell_path() -> Option<String> {
     std::env::var_os("PATH").and_then(|p| OsStr::to_str(&p).map(String::from))

@@ -34,11 +34,30 @@ pub fn configure_command(cmd: &mut Command) {
     cmd.process_group(0);
 }
 
+/// Returns the user's configured login shell, falling back to `/bin/sh`.
+pub fn default_shell() -> String {
+    std::env::var("SHELL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "/bin/sh".to_string())
+}
+
 /// Resolves the user's login shell PATH when launched outside a terminal.
 pub fn user_shell_path() -> Option<String> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
+    let shell = default_shell();
+    let is_fish = std::path::Path::new(&shell)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n == "fish")
+        .unwrap_or(false);
+    let script = if is_fish {
+        "string join : $PATH"
+    } else {
+        "printf %s \"$PATH\""
+    };
     let output = Command::new(shell)
-        .args(["-ilc", "printf %s \"$PATH\""])
+        .args(["-ilc", script])
         .output()
         .ok()?;
     if output.status.success() {

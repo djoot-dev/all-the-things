@@ -15,7 +15,8 @@ const MAX_RING_BUFFER_BYTES: usize = 256 * 1024;
 #[derive(Debug, Clone, Deserialize)]
 pub struct PtyCreateRequest {
     pub plugin_id: String,
-    pub command: String,
+    #[serde(default)]
+    pub command: Option<String>,
     #[serde(default)]
     pub args: Vec<String>,
     pub cwd: Option<String>,
@@ -113,7 +114,14 @@ impl PtyManager {
             .get("PATH")
             .map(String::as_str)
             .or(platform::cached_shell_path());
-        let executable = platform::resolve_executable(&req.command, shell_path);
+        let requested_command = req
+            .command
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(platform::default_shell);
+        let executable = platform::resolve_executable(&requested_command, shell_path);
         let mut cmd = CommandBuilder::new(&executable);
         cmd.args(&req.args);
         if let Some(cwd) = &req.cwd {
@@ -122,6 +130,9 @@ impl PtyManager {
         if let Some(path) = platform::cached_shell_path() {
             cmd.env("PATH", path);
         }
+        if !req.env.contains_key("TERM") {
+            cmd.env("TERM", "xterm-256color");
+        }
         for (k, v) in &req.env {
             cmd.env(k, v);
         }
@@ -129,7 +140,7 @@ impl PtyManager {
         let mut child = pair
             .slave
             .spawn_command(cmd)
-            .map_err(|e| format!("failed to spawn PTY command '{}': {}", req.command, e))?;
+            .map_err(|e| format!("failed to spawn PTY command '{}': {}", requested_command, e))?;
         drop(pair.slave);
 
         let group = child.process_id().and_then(ProcessGroupHandle::assign_pid);
@@ -146,7 +157,7 @@ impl PtyManager {
         let info = PtySessionInfo {
             id: id.clone(),
             plugin_id: req.plugin_id,
-            command: req.command,
+            command: requested_command,
             label: req.label,
             cols,
             rows,

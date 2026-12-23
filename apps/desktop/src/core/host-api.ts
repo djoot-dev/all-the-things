@@ -54,6 +54,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
   const disposables: Array<() => void | Promise<void>> = [];
   const activeProcesses = new Set<string>();
   const activePtys = new Map<string, PtySession>();
+  const activePtyInfos = new Map<string, PtySessionInfo>();
   const activeSidecars = new Set<string>();
   const track = <T extends Unsubscribe>(unsub: T): T => {
     disposables.push(unsub);
@@ -165,7 +166,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         const info = await invoke<PtySessionInfo>("pty_create", {
           req: {
             plugin_id: pluginId,
-            command: opts.command,
+            command: opts.command ?? null,
             args: opts.args ?? [],
             cwd: opts.cwd ?? ctx.workspace.path,
             env: opts.env ?? {},
@@ -177,6 +178,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
 
         const session: PtySession = {
           id: info.id,
+          command: info.command,
           write(data: string) {
             void invoke("pty_write", { id: info.id, data });
           },
@@ -205,7 +207,8 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
             let disposed = false;
             listen<{ id: string; code: number | null }>("pty:exit", (e) => {
               if (e.payload.id === info.id) {
-                activePtys.delete(info.id);
+                const existing = activePtyInfos.get(info.id);
+                if (existing) existing.running = false;
                 cb(e.payload.code);
               }
             }).then((fn) => {
@@ -219,11 +222,13 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
           },
           kill() {
             activePtys.delete(info.id);
+            activePtyInfos.delete(info.id);
             void invoke("pty_kill", { id: info.id });
           },
         };
 
         activePtys.set(info.id, session);
+        activePtyInfos.set(info.id, { ...info });
         return session;
       },
 
@@ -232,14 +237,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
       },
 
       list(): PtySessionInfo[] {
-        return Array.from(activePtys.keys()).map((id) => ({
-          id,
-          pluginId,
-          command: "",
-          cols: 0,
-          rows: 0,
-          running: true,
-        }));
+        return Array.from(activePtyInfos.values()).map((info) => ({ ...info }));
       },
     },
 
@@ -485,6 +483,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         session.kill();
       }
       activePtys.clear();
+      activePtyInfos.clear();
       for (const id of activeSidecars) {
         if (isTauri()) {
           await invoke("sidecar_stop", { id }).catch(() => {});

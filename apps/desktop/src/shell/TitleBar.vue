@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { inject, onMounted, onUnmounted, ref } from "vue";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   Search,
   Palette,
   FileCode,
+  FolderOpen,
   ChevronDown,
   Check,
   Plus,
@@ -39,6 +41,33 @@ async function selectWorkspace(id: string) {
   if (id === shell.activeWorkspaceId) return;
   const payload = await shell.switchWorkspace(id);
   if (payload) broadcastWorkspaceConfigs(payload);
+}
+
+async function pickYamlFile() {
+  createError.value = null;
+  if (!("__TAURI_INTERNALS__" in window)) {
+    createError.value = "File picker requires the Tauri desktop app.";
+    return;
+  }
+  try {
+    const selected = await openDialog({
+      multiple: false,
+      directory: false,
+      title: "Select workspace YAML config",
+      filters: [{ name: "YAML", extensions: ["yaml", "yml"] }],
+    });
+    if (typeof selected === "string" && selected) {
+      linkedPath.value = selected;
+      if (!newName.value.trim()) {
+        const parts = selected.split(/[\\/]/).filter(Boolean);
+        if (parts.length >= 2) {
+          newName.value = parts[parts.length - 2]!;
+        }
+      }
+    }
+  } catch (err) {
+    createError.value = err instanceof Error ? err.message : String(err);
+  }
 }
 
 async function handleCreate() {
@@ -128,12 +157,22 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
                 placeholder="Workspace name (e.g. Work)"
                 class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary focus:border-accent focus:outline-none"
               />
-              <input
-                v-model="linkedPath"
-                type="text"
-                placeholder="Optional linked YAML path"
-                class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
-              />
+              <div class="flex items-center gap-1.5">
+                <input
+                  v-model="linkedPath"
+                  type="text"
+                  placeholder="Optional linked YAML path"
+                  class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                  title="Browse for YAML file"
+                  @click="void pickYamlFile()"
+                >
+                  <FolderOpen class="h-3.5 w-3.5" />
+                </button>
+              </div>
               <p v-if="createError" class="text-[11px] text-status-error">{{ createError }}</p>
               <div class="flex items-center justify-end gap-1.5">
                 <button
