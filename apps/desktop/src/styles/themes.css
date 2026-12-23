@@ -1,6 +1,23 @@
 @import "tailwindcss";
 @source "../../../../plugins";
 
+:root,
+[data-theme="sage"] {
+  --surface-base: #181a18;
+  --surface-elevated: #202320;
+  --surface-hover: #292d29;
+  --border-subtle: #343934;
+  --text-primary: #e9e7df;
+  --text-muted: #959990;
+  --accent: #7ea888;
+  --status-ok: #7ea888;
+  --status-warn: #d4a359;
+  --status-error: #e06c65;
+  --term-bg: #121412;
+  --term-fg: #e9e7df;
+  --term-cursor: #7ea888;
+}
+
 [data-theme="obsidian"] {
   --surface-base: #12110f;
   --surface-elevated: #1a1815;
@@ -63,23 +80,6 @@
   --term-bg: #0b0d0f;
   --term-fg: #e7eaee;
   --term-cursor: #3b82f6;
-}
-
-:root,
-[data-theme="sage"] {
-  --surface-base: #181a18;
-  --surface-elevated: #202320;
-  --surface-hover: #292d29;
-  --border-subtle: #343934;
-  --text-primary: #e9e7df;
-  --text-muted: #959990;
-  --accent: #7ea888;
-  --status-ok: #7ea888;
-  --status-warn: #d4a359;
-  --status-error: #e06c65;
-  --term-bg: #121412;
-  --term-fg: #e9e7df;
-  --term-cursor: #7ea888;
 }
 
 @theme inline {
