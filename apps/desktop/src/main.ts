@@ -9,7 +9,6 @@ import { createAppRuntime, RUNTIME_KEY } from "./core/runtime";
 
 import servicesPlugin from "@all-the-things/plugin-services";
 import terminalsPlugin from "@all-the-things/plugin-terminals";
-import scriptProxyPlugin from "@all-the-things/plugin-script-proxy";
 
 async function bootstrap() {
   const app = createApp(App);
@@ -19,7 +18,6 @@ async function bootstrap() {
   const runtime = await createAppRuntime([
     servicesPlugin,
     terminalsPlugin,
-    scriptProxyPlugin,
   ]);
   app.provide(RUNTIME_KEY, runtime);
   app.mount("#app");

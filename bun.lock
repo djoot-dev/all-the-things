@@ -13,7 +13,6 @@
       "name": "@all-the-things/desktop",
       "version": "0.1.0",
       "dependencies": {
-        "@all-the-things/plugin-script-proxy": "workspace:*",
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/plugin-services": "workspace:*",
         "@all-the-things/plugin-terminals": "workspace:*",
@@ -53,17 +52,6 @@
         "vue",
       ],
     },
-    "plugins/script-proxy": {
-      "name": "@all-the-things/plugin-script-proxy",
-      "version": "0.1.0",
-      "dependencies": {
-        "@all-the-things/plugin-sdk": "workspace:*",
-      },
-      "peerDependencies": {
-        "@lucide/vue": "^1.96.0",
-        "vue": "^3.5.48",
-      },
-    },
     "plugins/services": {
       "name": "@all-the-things/plugin-services",
       "version": "0.1.0",
@@ -93,8 +81,6 @@
   },
   "packages": {
     "@all-the-things/desktop": ["@all-the-things/desktop@workspace:apps/desktop"],
-
-    "@all-the-things/plugin-script-proxy": ["@all-the-things/plugin-script-proxy@workspace:plugins/script-proxy"],
 
     "@all-the-things/plugin-sdk": ["@all-the-things/plugin-sdk@workspace:packages/plugin-sdk"],
 

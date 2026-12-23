@@ -41,16 +41,12 @@ const STARTER_YAML: &str = r#"workspace:
 enabledPlugins:
   - services
   - terminals
-  - script-proxy
 
 plugins:
   services:
     groups: []
   terminals:
     defaultShell: ""
-  script-proxy:
-    port: 8888
-    rules: []
 "#;
 
 pub struct ConfigStore {

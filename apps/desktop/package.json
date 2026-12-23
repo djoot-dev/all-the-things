@@ -14,7 +14,6 @@
     "@all-the-things/plugin-sdk": "workspace:*",
     "@all-the-things/plugin-services": "workspace:*",
     "@all-the-things/plugin-terminals": "workspace:*",
-    "@all-the-things/plugin-script-proxy": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
