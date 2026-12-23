@@ -3,6 +3,7 @@ import { computed, inject } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { AlertTriangle, RotateCw } from "@lucide/vue";
 import { RUNTIME_KEY } from "../core/runtime";
+import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const route = useRoute();
@@ -34,7 +35,12 @@ const record = computed(() => runtime.registry.records.get(pluginId.value));
     </button>
   </div>
 
-  <component :is="record.view" v-else-if="record.view" class="h-full w-full" />
+  <PluginSlot
+    v-else-if="record.view && record.host"
+    :component="record.view"
+    :host="record.host"
+    class="h-full w-full"
+  />
 
   <div v-else class="flex h-full items-center justify-center text-sm text-text-muted">
     {{ record.manifest.name }} does not contribute a full view.

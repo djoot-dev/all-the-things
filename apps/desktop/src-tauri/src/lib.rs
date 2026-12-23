@@ -8,11 +8,13 @@ use tauri::RunEvent;
 use core::config_store::ConfigStore;
 use core::process_manager::ProcessManager;
 use core::pty_manager::PtyManager;
+use core::sidecar_manager::SidecarManager;
 
 #[derive(Clone)]
 pub struct AppState {
     pub processes: Arc<ProcessManager>,
     pub ptys: Arc<PtyManager>,
+    pub sidecars: Arc<SidecarManager>,
     pub config: Arc<ConfigStore>,
 }
 
@@ -20,6 +22,7 @@ pub fn run() {
     let state = AppState {
         processes: Arc::new(ProcessManager::new()),
         ptys: Arc::new(PtyManager::new()),
+        sidecars: Arc::new(SidecarManager::new()),
         config: Arc::new(ConfigStore::new()),
     };
 
@@ -49,6 +52,12 @@ pub fn run() {
             commands::config::config_set_plugin,
             commands::config::config_open_file,
             commands::config::get_platform_info,
+            commands::plugins::plugins_discover,
+            commands::plugins::plugins_read_entry,
+            commands::sidecar::sidecar_start,
+            commands::sidecar::sidecar_request,
+            commands::sidecar::sidecar_notify,
+            commands::sidecar::sidecar_stop,
         ])
         .build(tauri::generate_context!())
         .expect("error while building All the Things")
@@ -56,6 +65,7 @@ pub fn run() {
             if let RunEvent::ExitRequested { .. } = event {
                 shutdown_state.ptys.kill_all();
                 shutdown_state.processes.kill_all();
+                shutdown_state.sidecars.kill_all();
             }
         });
 }

@@ -1,6 +1,7 @@
 export type Capability =
   | "process"
   | "pty"
+  | "sidecar"
   | "fs"
   | "net"
   | "events"
@@ -20,6 +21,13 @@ export interface PluginSidebarContribution {
   order?: number;
 }
 
+export interface SidecarManifestConfig {
+  command: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
 export interface PluginManifest {
   /** Unique identifier used for routing, scoping storage, and IPC namespaces. */
   id: string;
@@ -37,6 +45,9 @@ export interface PluginManifest {
     statusBar?: boolean;
     commands?: PluginCommandContribution[];
   };
+
+  /** Optional JSON-RPC stdio sidecar backend descriptor. */
+  sidecar?: SidecarManifestConfig;
 
   /** JSON Schema validating the plugin's configuration object. */
   configSchema?: Record<string, unknown>;

@@ -1,10 +1,4 @@
-import { definePlugin, type HostAPI } from "@all-the-things/plugin-sdk";
-
-let hostRef: HostAPI | undefined;
-
-export function getScriptProxyHost(): HostAPI | undefined {
-  return hostRef;
-}
+import { definePlugin } from "@all-the-things/plugin-sdk";
 
 export default definePlugin({
   manifest: {
@@ -22,7 +16,6 @@ export default definePlugin({
   },
 
   activate(host) {
-    hostRef = host;
     host.ui.setHomeCard({
       badge: { label: ":8888", tone: "warn", mono: true },
       summary: "Configure override rules and isolated browser flags under plugins.script-proxy.",
@@ -36,10 +29,6 @@ export default definePlugin({
         title: open ? `Proxy port :${port} is active` : `Proxy port :${port} is closed`,
       });
     });
-  },
-
-  deactivate() {
-    hostRef = undefined;
   },
 
   ui: {

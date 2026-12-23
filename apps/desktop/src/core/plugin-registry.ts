@@ -1,5 +1,5 @@
 import { markRaw, reactive, type Component } from "vue";
-import type { DevHubPlugin, HomeCardState, PluginManifest } from "@all-the-things/plugin-sdk";
+import type { DevHubPlugin, HomeCardState, HostAPI, PluginManifest } from "@all-the-things/plugin-sdk";
 import { createScopedHost, type HostContext, type ScopedHost } from "./host-api";
 
 export type PluginStatus = "pending" | "active" | "error" | "disabled";
@@ -8,6 +8,7 @@ export interface LoadedPluginRecord {
   manifest: PluginManifest;
   status: PluginStatus;
   error?: string;
+  host?: HostAPI;
   homeCardState?: HomeCardState;
   homeCard?: Component;
   view?: Component;
@@ -60,6 +61,7 @@ export class PluginRegistry {
 
     const scoped = createScopedHost(plugin.manifest, this.ctx);
     this.hosts.set(pluginId, scoped);
+    record.host = markRaw(scoped.api);
 
     try {
       await plugin.activate(scoped.api);
@@ -117,6 +119,7 @@ export class PluginRegistry {
     if (record) {
       record.status = "disabled";
       record.homeCardState = undefined;
+      record.host = undefined;
     }
   }
 

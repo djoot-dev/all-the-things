@@ -5,6 +5,7 @@ import { AlertTriangle, RotateCw, Puzzle } from "@lucide/vue";
 import type { StatusTone } from "@all-the-things/plugin-sdk";
 import { RUNTIME_KEY } from "../core/runtime";
 import { resolvePluginIcon } from "../core/icons";
+import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const router = useRouter();
@@ -100,7 +101,11 @@ async function reloadPlugin(pluginId: string) {
             </span>
           </div>
 
-          <component :is="record.homeCard" v-if="record.homeCard" />
+          <PluginSlot
+            v-if="record.homeCard && record.host"
+            :component="record.homeCard"
+            :host="record.host"
+          />
 
           <template v-else>
             <p

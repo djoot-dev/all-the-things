@@ -2,6 +2,7 @@
 import { computed, inject } from "vue";
 import { RUNTIME_KEY } from "../core/runtime";
 import { useShellStore } from "../stores/shell";
+import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
@@ -24,10 +25,11 @@ const statusWidgets = computed(() =>
         <span class="h-2 w-2 rounded-full bg-status-ok" />
         <span>{{ activeCount }}/{{ totalCount }} plugins active</span>
       </span>
-      <component
-        :is="widget.statusBar"
+      <PluginSlot
         v-for="widget in statusWidgets"
         :key="widget.manifest.id"
+        :component="widget.statusBar!"
+        :host="widget.host!"
       />
     </div>
     <div class="flex items-center gap-3">

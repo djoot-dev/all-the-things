@@ -1,10 +1,4 @@
-import { definePlugin, type HostAPI } from "@all-the-things/plugin-sdk";
-
-let hostRef: HostAPI | undefined;
-
-export function getTerminalsHost(): HostAPI | undefined {
-  return hostRef;
-}
+import { definePlugin } from "@all-the-things/plugin-sdk";
 
 export default definePlugin({
   manifest: {
@@ -22,17 +16,12 @@ export default definePlugin({
   },
 
   activate(host) {
-    hostRef = host;
     host.ui.setHomeCard({
       badge: { label: "PTY", tone: "neutral" },
     });
     host.ui.registerCommand("new-shell", () => {
       host.ui.navigate("terminals");
     });
-  },
-
-  deactivate() {
-    hostRef = undefined;
   },
 
   ui: {

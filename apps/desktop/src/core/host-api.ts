@@ -12,6 +12,8 @@ import type {
   PtyOptions,
   PtySession,
   PtySessionInfo,
+  SidecarHandle,
+  SidecarOptions,
   SpawnOptions,
   Unsubscribe,
   WorkspaceInfo,
@@ -52,6 +54,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
   const disposables: Array<() => void | Promise<void>> = [];
   const activeProcesses = new Set<string>();
   const activePtys = new Map<string, PtySession>();
+  const activeSidecars = new Set<string>();
   const track = <T extends Unsubscribe>(unsub: T): T => {
     disposables.push(unsub);
     return unsub;
@@ -240,6 +243,82 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
       },
     },
 
+    sidecar: {
+      async start(opts: SidecarOptions): Promise<SidecarHandle> {
+        assertCapability(manifest, "sidecar");
+        if (!isTauri()) {
+          throw new Error("Sidecar processes require the Tauri desktop runtime.");
+        }
+        const id = await invoke<string>("sidecar_start", {
+          req: {
+            plugin_id: pluginId,
+            command: opts.command,
+            args: opts.args ?? [],
+            cwd: opts.cwd ?? ctx.workspace.path,
+            env: opts.env ?? {},
+          },
+        });
+        activeSidecars.add(id);
+
+        return {
+          id,
+          async request<T = unknown>(method: string, params?: unknown, timeoutMs?: number) {
+            return invoke<T>("sidecar_request", {
+              id,
+              method,
+              params: params ?? null,
+              timeoutMs: timeoutMs ?? null,
+            });
+          },
+          async notify(method: string, params?: unknown) {
+            await invoke("sidecar_notify", {
+              id,
+              method,
+              params: params ?? null,
+            });
+          },
+          onNotification(cb) {
+            let unlisten: Unsubscribe | undefined;
+            let disposed = false;
+            listen<{ id: string; method: string; params: unknown }>(
+              "sidecar:notification",
+              (e) => {
+                if (e.payload.id === id) cb(e.payload.method, e.payload.params);
+              },
+            ).then((fn) => {
+              if (disposed) fn();
+              else unlisten = fn;
+            });
+            return track(() => {
+              disposed = true;
+              unlisten?.();
+            });
+          },
+          onExit(cb) {
+            let unlisten: Unsubscribe | undefined;
+            let disposed = false;
+            listen<{ id: string; code: number | null }>("sidecar:exit", (e) => {
+              if (e.payload.id === id) {
+                activeSidecars.delete(id);
+                cb(e.payload.code);
+              }
+            }).then((fn) => {
+              if (disposed) fn();
+              else unlisten = fn;
+            });
+            return track(() => {
+              disposed = true;
+              unlisten?.();
+            });
+          },
+          async stop() {
+            activeSidecars.delete(id);
+            await invoke("sidecar_stop", { id });
+          },
+        };
+      },
+    },
+
     fs: {
       async readText(path: string) {
         assertCapability(manifest, "fs");
@@ -406,6 +485,12 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         session.kill();
       }
       activePtys.clear();
+      for (const id of activeSidecars) {
+        if (isTauri()) {
+          await invoke("sidecar_stop", { id }).catch(() => {});
+        }
+      }
+      activeSidecars.clear();
       while (disposables.length > 0) {
         const fn = disposables.pop();
         try {

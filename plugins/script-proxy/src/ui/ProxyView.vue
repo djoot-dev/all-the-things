@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { GitBranch } from "@lucide/vue";
-import { getScriptProxyHost } from "../index";
+import { useHost } from "@all-the-things/plugin-sdk";
 
 interface ProxyConfig {
   port?: number;
@@ -9,12 +9,11 @@ interface ProxyConfig {
   browser?: { executable?: string; profileDir?: string; flags?: string[] };
 }
 
+const host = useHost();
 const config = ref<ProxyConfig>({ port: 8888, rules: [] });
 const portOpen = ref(false);
 
 onMounted(async () => {
-  const host = getScriptProxyHost();
-  if (!host) return;
   const loaded = await host.config.get<ProxyConfig>();
   if (loaded) config.value = loaded;
   portOpen.value = await host.net.isPortOpen(config.value.port ?? 8888);

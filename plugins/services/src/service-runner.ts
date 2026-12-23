@@ -1,5 +1,10 @@
 import { reactive } from "vue";
-import type { HostAPI, Unsubscribe } from "@all-the-things/plugin-sdk";
+import {
+  resolvePath,
+  stripAnsi,
+  type HostAPI,
+  type Unsubscribe,
+} from "@all-the-things/plugin-sdk";
 import {
   buildDotnetRunArgs,
   parseLaunchSettings,
@@ -48,8 +53,6 @@ export interface LogLine {
 }
 
 const MAX_LOG_LINES = 500;
-// Strips CSI/OSC ANSI escape sequences for readable plain-text logs.
-const ANSI_REGEX = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))/g;
 
 export type ActionStatus = "idle" | "running" | "error";
 
@@ -119,7 +122,7 @@ function clearExitListeners(): void {
 }
 
 function appendLog(item: ManagedServiceItem, stream: "stdout" | "stderr", chunk: string): void {
-  const cleaned = chunk.replace(ANSI_REGEX, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const cleaned = stripAnsi(chunk).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   if (!cleaned) return;
   const parts = cleaned.split("\n");
   for (let i = 0; i < parts.length; i++) {
@@ -143,11 +146,7 @@ export function clearLogs(serviceId: string): void {
 }
 
 function resolveWorkspacePath(workspacePath: string, filePath: string): string {
-  if (/^([a-zA-Z]:[\\/]|\/)/.test(filePath)) return filePath;
-  const sep = workspacePath.includes("\\") ? "\\" : "/";
-  const base = workspacePath.replace(/[\\/]+$/, "");
-  const rel = filePath.replace(/^\.[\\/]/, "");
-  return `${base}${sep}${rel}`;
+  return resolvePath({ workspace: { path: workspacePath, name: "", platform: "linux" } }, filePath);
 }
 
 function deriveProjectDir(fullLaunchSettingsPath: string): string {
@@ -400,7 +399,7 @@ export async function startService(serviceId: string): Promise<void> {
 
     const checkReady = (chunk: string) => {
       if (!readyRegex || item.status !== "starting") return;
-      const cleaned = chunk.replace(ANSI_REGEX, "");
+      const cleaned = stripAnsi(chunk);
       if (readyRegex.test(cleaned)) {
         item.status = "running";
         updateHomeCard();

@@ -3,6 +3,7 @@ export type {
   PluginCommandContribution,
   PluginManifest,
   PluginSidebarContribution,
+  SidecarManifestConfig,
 } from "./manifest";
 
 export type {
@@ -22,6 +23,8 @@ export type {
   PtyOptions,
   PtySession,
   PtySessionInfo,
+  SidecarHandle,
+  SidecarOptions,
   SpawnOptions,
   StatusTone,
   Unsubscribe,
@@ -29,3 +32,6 @@ export type {
 } from "./host-api";
 
 export { definePlugin } from "./helpers";
+export { HOST_KEY, useHost, usePluginConfig, type PluginConfigState } from "./vue";
+export { resolvePath, stripAnsi } from "./utils";
+export { createMockHost } from "./testing";

@@ -27,7 +27,7 @@ all-the-things/
     └── script-proxy/     # Traffic override rules & isolated browser launcher (WIP)
 ```
 
-See [AGENTS.md](./AGENTS.md) for architectural rules and conventions.
+See [AGENTS.md](./AGENTS.md) for architectural rules and conventions, and [docs/building-plugins.md](./docs/building-plugins.md) to create your first plugin (`bun run new-plugin <name>`).
 
 ## Getting Started
 

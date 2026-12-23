@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
+import { useHost } from "@all-the-things/plugin-sdk";
 import {
   Boxes,
   ExternalLink,
@@ -14,7 +15,6 @@ import {
 import {
   applyProfile,
   clearLogs,
-  getServicesHost,
   loadServices,
   refreshPorts,
   restartService,
@@ -61,21 +61,22 @@ function onProfileChange(item: ManagedServiceItem, event: Event) {
   void refreshPorts(item.ports);
 }
 
+const host = useHost();
+
 function openExternal(url: string) {
-  const host = getServicesHost();
-  void host?.ui.openExternal(url);
+  void host.ui.openExternal(url);
 }
 
 async function copyLogs(item: ManagedServiceItem) {
   const text = item.logs.map((line) => line.text).join("\n");
   try {
     await navigator.clipboard.writeText(text);
-    getServicesHost()?.ui.notify({
+    host.ui.notify({
       level: "info",
       title: `Copied logs for ${item.config.id}`,
     });
   } catch {
-    getServicesHost()?.ui.notify({
+    host.ui.notify({
       level: "error",
       title: "Could not copy logs to clipboard",
     });

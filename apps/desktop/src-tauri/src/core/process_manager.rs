@@ -242,11 +242,7 @@ fn spawn_batched_reader<R: Read + Send + 'static>(
 
     std::thread::spawn(move || {
         let mut pending = String::new();
-        loop {
-            let first = match rx.recv() {
-                Ok(chunk) => chunk,
-                Err(_) => break,
-            };
+        while let Ok(first) = rx.recv() {
             pending.push_str(&first);
 
             let deadline = Instant::now() + BATCH_WINDOW;

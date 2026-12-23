@@ -5,6 +5,7 @@ import { router } from "../router";
 import { useShellStore } from "../stores/shell";
 import { CommandRegistry } from "./command-registry";
 import { EventBus } from "./event-bus";
+import { loadExternalPlugins } from "./external-plugins";
 import { PluginRegistry } from "./plugin-registry";
 
 export interface AppRuntime {
@@ -60,7 +61,14 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     setHomeCard: (pluginId, state) => registry.setHomeCard(pluginId, state),
   });
 
-  await Promise.all(plugins.map((plugin) => registry.register(plugin)));
+  const externalPlugins = isTauri() ? await loadExternalPlugins(shell.workspace.path) : [];
+  const builtInIds = new Set(plugins.map((p) => p.manifest.id));
+  const mergedPlugins = [
+    ...plugins,
+    ...externalPlugins.filter((p) => !builtInIds.has(p.manifest.id)),
+  ];
+
+  await Promise.all(mergedPlugins.map((plugin) => registry.register(plugin)));
 
   return { eventBus, commands, registry };
 }

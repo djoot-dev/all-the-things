@@ -104,6 +104,23 @@ export interface HomeCardState {
   actions?: HomeCardAction[];
 }
 
+export interface SidecarOptions {
+  command: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+/** Handle for a newline-delimited JSON-RPC 2.0 sidecar process over stdio. */
+export interface SidecarHandle {
+  readonly id: string;
+  request<T = unknown>(method: string, params?: unknown, timeoutMs?: number): Promise<T>;
+  notify(method: string, params?: unknown): Promise<void>;
+  onNotification(cb: (method: string, params: unknown) => void): Unsubscribe;
+  onExit(cb: (code: number | null) => void): Unsubscribe;
+  stop(): Promise<void>;
+}
+
 export interface HostAPI {
   readonly pluginId: string;
   readonly workspace: WorkspaceInfo;
@@ -120,6 +137,11 @@ export interface HostAPI {
     create(opts: PtyOptions): Promise<PtySession>;
     get(sessionId: string): PtySession | undefined;
     list(): PtySessionInfo[];
+  };
+
+  /** Optional JSON-RPC 2.0 stdio sidecar processes; terminated on plugin unload or exit. */
+  sidecar: {
+    start(opts: SidecarOptions): Promise<SidecarHandle>;
   };
 
   /** Workspace-scoped file I/O and change notifications. */

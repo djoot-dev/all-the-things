@@ -5,8 +5,9 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Plus, Terminal } from "@lucide/vue";
-import type { PtySession, Unsubscribe } from "@all-the-things/plugin-sdk";
-import { getTerminalsHost } from "../index";
+import { useHost, type PtySession, type Unsubscribe } from "@all-the-things/plugin-sdk";
+
+const host = useHost();
 
 const containerEl = ref<HTMLDivElement | null>(null);
 const statusText = ref("Ready");
@@ -38,8 +39,7 @@ function cleanupSession() {
 }
 
 async function spawnShell() {
-  const host = getTerminalsHost();
-  if (!host || !term) return;
+  if (!term) return;
 
   const defaultShell =
     host.workspace.platform === "windows" ? "pwsh" : "/bin/zsh";
@@ -96,8 +96,7 @@ onMounted(() => {
   resizeObserver = new ResizeObserver(() => handleResize());
   resizeObserver.observe(containerEl.value);
 
-  const host = getTerminalsHost();
-  unsubTheme = host?.ui.onThemeChange(() => {
+  unsubTheme = host.ui.onThemeChange(() => {
     if (term) term.options.theme = readTerminalTheme();
   });
 
