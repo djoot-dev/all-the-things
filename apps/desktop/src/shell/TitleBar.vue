@@ -3,14 +3,19 @@ import { inject, onMounted, onUnmounted, ref } from "vue";
 import {
   Search,
   Palette,
-  Layers,
   FileCode,
   ChevronDown,
   Check,
   Plus,
+  Settings,
 } from "@lucide/vue";
 import { RUNTIME_KEY } from "../core/runtime";
-import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
+import {
+  APP_THEME_LABELS,
+  useShellStore,
+  type LoadedWorkspacePayload,
+} from "../stores/shell";
+import AppLogo from "../components/AppLogo.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
@@ -68,7 +73,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
   >
     <div class="flex min-w-0 items-center gap-3">
       <div class="flex items-center gap-2 font-semibold tracking-tight text-text-primary">
-        <Layers class="h-4 w-4 text-accent" />
+        <AppLogo class="h-5 w-5 shrink-0" />
         <span>All the Things</span>
       </div>
       <span class="h-4 w-px bg-border-subtle" />
@@ -180,11 +185,20 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
       <button
         type="button"
         class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-        :title="`Switch theme (current: ${shell.theme})`"
+        :title="`Switch theme (current: ${APP_THEME_LABELS[shell.theme]})`"
         @click="shell.cycleTheme()"
       >
         <Palette class="h-3.5 w-3.5" />
-        <span class="capitalize">{{ shell.theme }}</span>
+        <span>{{ APP_THEME_LABELS[shell.theme] }}</span>
+      </button>
+      <button
+        type="button"
+        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+        title="Settings (Ctrl+,)"
+        aria-label="Settings"
+        @click="shell.openSettings()"
+      >
+        <Settings class="h-3.5 w-3.5" />
       </button>
     </div>
   </header>
