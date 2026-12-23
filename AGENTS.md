@@ -5,7 +5,7 @@ Guidelines and architectural decisions for **All the Things** — a modular, cro
 ## Core Principles
 
 1. **Domain-agnostic core:** The host shell and Rust backend provide only generic OS and UI primitives (`process`, `pty`, `fs`, `net`, `events`, `config`, `storage`, `secrets`, `plugins`, `ui`). Do **not** bake domain concepts (e.g., `dotnet`, `bun`, `proxy`, `mitmproxy`, `browser`, Chrome flags) into the core host API or `src-tauri/`.
-2. **Plugin-first architecture:** Every feature (Services, Terminals, Script Proxy, etc.) is implemented as a plugin conforming to the `@all-the-things/plugin-sdk` contract. Built-in plugins follow the same rules as future external plugins.
+2. **Plugin-first architecture:** Every feature (Services, Terminals, etc.) is implemented as a plugin conforming to the `@all-the-things/plugin-sdk` contract. Built-in plugins follow the same rules as future external plugins.
 3. **Strict boundaries:** Plugins may only import `@all-the-things/plugin-sdk` (and standard UI/utility dependencies). They must not import host internals or other plugins directly; use the event bus or `host.plugins.invoke(...)` for cross-plugin communication.
 4. **Fault isolation:** Plugin activation and runtime errors must be contained to that plugin (error state + reload action on its card) without crashing the host shell or terminating unrelated processes.
 5. **Cross-platform always:** Windows, macOS, and Linux are first-class targets supported via isolated platform modules.
@@ -32,8 +32,7 @@ all-the-things/
 │   └── plugin-sdk/               # @all-the-things/plugin-sdk (types + definePlugin helper)
 └── plugins/                      # first-party plugins using the public SDK contract
     ├── services/
-    ├── terminals/
-    └── script-proxy/
+    └── terminals/
 ```
 
 Only introduce additional packages (e.g. `packages/ui`) when multiple plugins genuinely share them.
