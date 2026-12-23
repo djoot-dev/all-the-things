@@ -18,9 +18,15 @@ export interface AppThemeMeta {
   };
 }
 
-export const APP_THEMES: AppTheme[] = ["obsidian", "phosphor", "paper", "cobalt", "sage"];
+export const APP_THEMES: AppTheme[] = ["sage", "obsidian", "phosphor", "paper", "cobalt"];
 
 export const APP_THEME_META: AppThemeMeta[] = [
+  {
+    id: "sage",
+    label: "Muted Sage",
+    vibe: "Earthy low-contrast dark green-gray",
+    swatches: { base: "#181a18", elevated: "#202320", accent: "#7ea888", text: "#e9e7df" },
+  },
   {
     id: "obsidian",
     label: "Obsidian & Amber",
@@ -44,12 +50,6 @@ export const APP_THEME_META: AppThemeMeta[] = [
     label: "Cobalt Night",
     vibe: "Neutral graphite with electric blue accent",
     swatches: { base: "#101214", elevated: "#171a1e", accent: "#3b82f6", text: "#e7eaee" },
-  },
-  {
-    id: "sage",
-    label: "Muted Sage",
-    vibe: "Earthy low-contrast dark green-gray",
-    swatches: { base: "#181a18", elevated: "#202320", accent: "#7ea888", text: "#e9e7df" },
   },
 ];
 
@@ -84,7 +84,7 @@ const THEME_STORAGE_KEY = "att:theme";
 
 export const useShellStore = defineStore("shell", () => {
   const stored = localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null;
-  const initialTheme: AppTheme = stored && APP_THEMES.includes(stored) ? stored : "obsidian";
+  const initialTheme: AppTheme = stored && APP_THEMES.includes(stored) ? stored : "sage";
   const theme = ref<AppTheme>(initialTheme);
   const commandPaletteOpen = ref(false);
   const addPluginModalOpen = ref(false);
