@@ -100,18 +100,37 @@ export function getActiveTab(): TerminalTab | undefined {
   return terminalTabs.value.find((tab) => tab.id === activeTabId.value);
 }
 
+export interface CreateTerminalTabOptions {
+  command?: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+  label?: string;
+  cols?: number;
+  rows?: number;
+}
+
 export async function createTerminalTab(
   host: HostAPI,
-  cols: number,
-  rows: number,
+  cols = 120,
+  rows = 30,
+  opts?: CreateTerminalTabOptions,
 ): Promise<TerminalTab> {
-  const session = await host.pty.create({ cols, rows });
-  const defaultTitle = `${formatShellName(session.command)} ${nextTabNumber++}`;
+  const session = await host.pty.create({
+    command: opts?.command,
+    args: opts?.args,
+    cwd: opts?.cwd,
+    env: opts?.env,
+    label: opts?.label,
+    cols: opts?.cols ?? cols,
+    rows: opts?.rows ?? rows,
+  });
+  const defaultTitle = opts?.label?.trim() || `${formatShellName(session.command)} ${nextTabNumber++}`;
   const tab: TerminalTab = {
     id: session.id,
     title: defaultTitle,
     defaultTitle,
-    customTitle: false,
+    customTitle: Boolean(opts?.label?.trim()),
     command: session.command,
     running: true,
     exitCode: null,

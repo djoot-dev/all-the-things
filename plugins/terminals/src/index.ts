@@ -1,5 +1,10 @@
 import { definePlugin } from "@all-the-things/plugin-sdk";
-import { disposeTerminalTabs, setTerminalsHost } from "./state";
+import {
+  createTerminalTab,
+  disposeTerminalTabs,
+  setTerminalsHost,
+  type CreateTerminalTabOptions,
+} from "./state";
 
 export default definePlugin({
   manifest: {
@@ -8,7 +13,7 @@ export default definePlugin({
     version: "0.1.0",
     description: "Interactive PTY terminal sessions with theme-synced palettes.",
     icon: "terminal",
-    capabilities: ["pty", "ui"],
+    capabilities: ["pty", "ui", "plugins"],
     contributes: {
       homeCard: true,
       sidebar: { label: "Terminals", order: 20 },
@@ -20,6 +25,12 @@ export default definePlugin({
     setTerminalsHost(host);
     host.ui.registerCommand("new-shell", () => {
       host.ui.navigate("terminals");
+    });
+    host.plugins.registerAction("open", async (args) => {
+      const opts = (args && typeof args === "object" ? args : {}) as CreateTerminalTabOptions;
+      const tab = await createTerminalTab(host, opts.cols ?? 120, opts.rows ?? 30, opts);
+      host.ui.navigate("terminals");
+      return { id: tab.id, title: tab.title };
     });
   },
 

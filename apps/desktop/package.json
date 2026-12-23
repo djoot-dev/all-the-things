@@ -11,6 +11,10 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@all-the-things/plugin-docker": "workspace:*",
+    "@all-the-things/plugin-git": "workspace:*",
+    "@all-the-things/plugin-ports": "workspace:*",
+    "@all-the-things/plugin-scripts": "workspace:*",
     "@all-the-things/plugin-sdk": "workspace:*",
     "@all-the-things/plugin-services": "workspace:*",
     "@all-the-things/plugin-terminals": "workspace:*",

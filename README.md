@@ -23,7 +23,10 @@ all-the-things/
 │   └── plugin-sdk/       # @all-the-things/plugin-sdk (manifest, HostAPI, definePlugin)
 └── plugins/              # First-party plugins using the public SDK
     ├── services/         # Grouped service runner, launchSettings.json, inline logs & actions
-    └── terminals/        # Interactive PTY terminal sessions
+    ├── terminals/        # Interactive PTY terminal sessions
+    ├── scripts/          # Script/task runner (package.json, Makefile, justfile, custom)
+    ├── ports/            # Listening local TCP ports & process manager
+    └── git/              # Git status, branch switching, staging, diffs, and quick actions
 ```
 
 See [AGENTS.md](./AGENTS.md) for architectural rules and conventions, and [docs/building-plugins.md](./docs/building-plugins.md) to create your first plugin (`bun run new-plugin <name>`).

@@ -13,6 +13,9 @@
       "name": "@all-the-things/desktop",
       "version": "0.1.0",
       "dependencies": {
+        "@all-the-things/plugin-git": "workspace:*",
+        "@all-the-things/plugin-ports": "workspace:*",
+        "@all-the-things/plugin-scripts": "workspace:*",
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/plugin-services": "workspace:*",
         "@all-the-things/plugin-terminals": "workspace:*",
@@ -52,6 +55,39 @@
         "vue",
       ],
     },
+    "plugins/git": {
+      "name": "@all-the-things/plugin-git",
+      "version": "0.1.0",
+      "dependencies": {
+        "@all-the-things/plugin-sdk": "workspace:*",
+      },
+      "peerDependencies": {
+        "@lucide/vue": "^1.96.0",
+        "vue": "^3.5.48",
+      },
+    },
+    "plugins/ports": {
+      "name": "@all-the-things/plugin-ports",
+      "version": "0.1.0",
+      "dependencies": {
+        "@all-the-things/plugin-sdk": "workspace:*",
+      },
+      "peerDependencies": {
+        "@lucide/vue": "^1.96.0",
+        "vue": "^3.5.48",
+      },
+    },
+    "plugins/scripts": {
+      "name": "@all-the-things/plugin-scripts",
+      "version": "0.1.0",
+      "dependencies": {
+        "@all-the-things/plugin-sdk": "workspace:*",
+      },
+      "peerDependencies": {
+        "@lucide/vue": "^1.96.0",
+        "vue": "^3.5.48",
+      },
+    },
     "plugins/services": {
       "name": "@all-the-things/plugin-services",
       "version": "0.1.0",
@@ -81,6 +117,12 @@
   },
   "packages": {
     "@all-the-things/desktop": ["@all-the-things/desktop@workspace:apps/desktop"],
+
+    "@all-the-things/plugin-git": ["@all-the-things/plugin-git@workspace:plugins/git"],
+
+    "@all-the-things/plugin-ports": ["@all-the-things/plugin-ports@workspace:plugins/ports"],
+
+    "@all-the-things/plugin-scripts": ["@all-the-things/plugin-scripts@workspace:plugins/scripts"],
 
     "@all-the-things/plugin-sdk": ["@all-the-things/plugin-sdk@workspace:packages/plugin-sdk"],
 

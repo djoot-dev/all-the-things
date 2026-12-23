@@ -9,6 +9,10 @@ import { createAppRuntime, RUNTIME_KEY } from "./core/runtime";
 
 import servicesPlugin from "@all-the-things/plugin-services";
 import terminalsPlugin from "@all-the-things/plugin-terminals";
+import dockerPlugin from "@all-the-things/plugin-docker";
+import scriptsPlugin from "@all-the-things/plugin-scripts";
+import portsPlugin from "@all-the-things/plugin-ports";
+import gitPlugin from "@all-the-things/plugin-git";
 
 async function bootstrap() {
   const app = createApp(App);
@@ -18,6 +22,10 @@ async function bootstrap() {
   const runtime = await createAppRuntime([
     servicesPlugin,
     terminalsPlugin,
+    dockerPlugin,
+    scriptsPlugin,
+    portsPlugin,
+    gitPlugin,
   ]);
   app.provide(RUNTIME_KEY, runtime);
   app.mount("#app");
