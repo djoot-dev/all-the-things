@@ -54,6 +54,7 @@ pub fn run() {
             commands::config::workspace_switch,
             commands::config::config_get_plugin,
             commands::config::config_set_plugin,
+            commands::config::config_set_plugin_enabled,
             commands::config::config_open_file,
             commands::config::get_platform_info,
             commands::plugins::plugins_discover,

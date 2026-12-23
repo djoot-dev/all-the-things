@@ -76,6 +76,8 @@ export interface WorkspaceRegistry {
 export interface LoadedWorkspacePayload {
   path: string;
   workspace: { name: string };
+  enabledPlugins?: string[];
+  disabledPlugins?: string[];
   plugins: Record<string, unknown>;
   registry: WorkspaceRegistry;
 }
@@ -98,6 +100,7 @@ export const useShellStore = defineStore("shell", () => {
   });
   const workspaces = ref<WorkspaceEntry[]>([]);
   const activeWorkspaceId = ref("default");
+  const disabledPlugins = ref<string[]>([]);
   const configDir = ref("");
   const pluginsDir = ref("");
 
@@ -139,8 +142,39 @@ export const useShellStore = defineStore("shell", () => {
   function applyLoadedWorkspace(payload: LoadedWorkspacePayload) {
     if (payload.path) workspace.value.path = payload.path;
     if (payload.workspace?.name) workspace.value.name = payload.workspace.name;
+    disabledPlugins.value = payload.disabledPlugins ?? [];
     workspaces.value = payload.registry.workspaces;
     activeWorkspaceId.value = payload.registry.active;
+  }
+
+  function isPluginDisabled(pluginId: string): boolean {
+    return disabledPlugins.value.includes(pluginId);
+  }
+
+  async function setPluginEnabled(pluginId: string, enabled: boolean): Promise<boolean> {
+    if (!("__TAURI_INTERNALS__" in window)) {
+      if (enabled) {
+        disabledPlugins.value = disabledPlugins.value.filter((id) => id !== pluginId);
+      } else if (!disabledPlugins.value.includes(pluginId)) {
+        disabledPlugins.value = [...disabledPlugins.value, pluginId];
+      }
+      return true;
+    }
+    try {
+      const updated = await invoke<string[]>("config_set_plugin_enabled", {
+        pluginId,
+        enabled,
+      });
+      disabledPlugins.value = updated;
+      return true;
+    } catch (err) {
+      pushToast("shell", {
+        level: "error",
+        title: `Could not ${enabled ? "enable" : "disable"} plugin`,
+        body: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
   }
 
   async function openWorkspaceConfig() {
@@ -211,6 +245,7 @@ export const useShellStore = defineStore("shell", () => {
     workspace,
     workspaces,
     activeWorkspaceId,
+    disabledPlugins,
     configDir,
     pluginsDir,
     applyTheme,
@@ -220,6 +255,8 @@ export const useShellStore = defineStore("shell", () => {
     pushToast,
     dismissToast,
     applyLoadedWorkspace,
+    isPluginDisabled,
+    setPluginEnabled,
     openWorkspaceConfig,
     switchWorkspace,
     createWorkspace,

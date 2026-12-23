@@ -8,15 +8,17 @@ use std::sync::Mutex;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceMeta {
     pub name: String,
-    #[serde(default, rename = "envFiles")]
+    #[serde(default, rename = "envFiles", skip_serializing_if = "Vec::is_empty")]
     pub env_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceConfig {
     pub workspace: WorkspaceMeta,
-    #[serde(default, rename = "enabledPlugins")]
+    #[serde(default, rename = "enabledPlugins", skip_serializing_if = "Vec::is_empty")]
     pub enabled_plugins: Vec<String>,
+    #[serde(default, rename = "disabledPlugins", skip_serializing_if = "Vec::is_empty")]
+    pub disabled_plugins: Vec<String>,
     #[serde(default)]
     pub plugins: HashMap<String, Value>,
 }
@@ -235,6 +237,7 @@ impl ConfigStore {
                     env_files: Vec::new(),
                 },
                 enabled_plugins: Vec::new(),
+                disabled_plugins: Vec::new(),
                 plugins: HashMap::new(),
             }
         };
@@ -250,6 +253,9 @@ impl ConfigStore {
             }
             if !local_cfg.enabled_plugins.is_empty() {
                 cfg.enabled_plugins = local_cfg.enabled_plugins;
+            }
+            if !local_cfg.disabled_plugins.is_empty() {
+                cfg.disabled_plugins = local_cfg.disabled_plugins;
             }
             for (plugin_id, value) in local_cfg.plugins {
                 cfg.plugins.insert(plugin_id, value);
@@ -285,6 +291,32 @@ impl ConfigStore {
             .unwrap()
             .plugins
             .insert(plugin_id.to_string(), value);
+    }
+
+    pub fn set_plugin_enabled(&self, plugin_id: &str, enabled: bool) -> Result<Vec<String>, String> {
+        let mut cfg = self.config.lock().unwrap();
+        if enabled {
+            cfg.disabled_plugins.retain(|id| id != plugin_id);
+        } else if !cfg.disabled_plugins.iter().any(|id| id == plugin_id) {
+            cfg.disabled_plugins.push(plugin_id.to_string());
+        }
+        let updated = cfg.disabled_plugins.clone();
+        let active_path = self.active_file.lock().unwrap().clone();
+        let snapshot = cfg.clone();
+        drop(cfg);
+
+        if let Some(path) = active_path {
+            let yaml = serde_yaml_ng::to_string(&snapshot)
+                .map_err(|e| format!("failed to serialize workspace config: {}", e))?;
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("failed to create '{}': {}", parent.display(), e))?;
+            }
+            fs::write(&path, yaml)
+                .map_err(|e| format!("failed to write '{}': {}", path.display(), e))?;
+        }
+
+        Ok(updated)
     }
 
     pub fn config_path(&self) -> Option<PathBuf> {

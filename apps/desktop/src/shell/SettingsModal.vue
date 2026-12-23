@@ -107,6 +107,20 @@ function close() {
   shell.settingsOpen = false;
 }
 
+async function togglePluginEnabled(pluginId: string, currentlyDisabled: boolean) {
+  const enable = currentlyDisabled;
+  const ok = await shell.setPluginEnabled(pluginId, enable);
+  if (!ok) return;
+  if (enable) {
+    await runtime.registry.activate(pluginId);
+  } else {
+    await runtime.registry.deactivate(pluginId);
+    if (activePluginSettingsId.value === pluginId) {
+      activePluginSettingsId.value = null;
+    }
+  }
+}
+
 function onKeyDown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === ",") {
     e.preventDefault();
@@ -315,7 +329,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                 <div>
                   <div class="text-xs font-semibold text-text-primary">Workspace Config</div>
                   <div class="mt-0.5 text-xs text-text-muted">
-                    Edit <code>all-the-things.yaml</code> to configure enabled plugins and defaults.
+                    Edit <code>all-the-things.yaml</code> to configure enabled/disabled plugins and defaults.
                   </div>
                 </div>
                 <button
@@ -368,7 +382,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
                       <button
-                        v-if="record.settings"
+                        v-if="record.settings && record.status !== 'disabled'"
                         type="button"
                         class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
                         @click="
@@ -381,6 +395,24 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         {{ activePluginSettingsId === record.manifest.id ? "Hide" : "Configure" }}
                       </button>
                       <button
+                        type="button"
+                        class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-surface-hover"
+                        :class="
+                          record.status === 'disabled'
+                            ? 'text-accent'
+                            : 'text-text-muted hover:text-text-primary'
+                        "
+                        @click="
+                          void togglePluginEnabled(
+                            record.manifest.id,
+                            record.status === 'disabled',
+                          )
+                        "
+                      >
+                        {{ record.status === "disabled" ? "Enable" : "Disable" }}
+                      </button>
+                      <button
+                        v-if="record.status !== 'disabled'"
                         type="button"
                         class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
                         title="Reload plugin"

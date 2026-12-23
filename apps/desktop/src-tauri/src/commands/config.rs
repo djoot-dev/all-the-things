@@ -23,6 +23,8 @@ pub struct LoadedWorkspace {
     pub workspace: crate::core::config_store::WorkspaceMeta,
     #[serde(rename = "enabledPlugins")]
     pub enabled_plugins: Vec<String>,
+    #[serde(rename = "disabledPlugins")]
+    pub disabled_plugins: Vec<String>,
     pub plugins: std::collections::HashMap<String, Value>,
     pub registry: WorkspaceRegistry,
 }
@@ -41,6 +43,7 @@ pub fn config_load(
         path: root.to_string_lossy().to_string(),
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
+        disabled_plugins: cfg.disabled_plugins,
         plugins: cfg.plugins,
         registry,
     })
@@ -64,6 +67,7 @@ pub fn workspace_create(
         path: root.to_string_lossy().to_string(),
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
+        disabled_plugins: cfg.disabled_plugins,
         plugins: cfg.plugins,
         registry,
     })
@@ -79,6 +83,7 @@ pub fn workspace_switch(
         path: root.to_string_lossy().to_string(),
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
+        disabled_plugins: cfg.disabled_plugins,
         plugins: cfg.plugins,
         registry,
     })
@@ -92,6 +97,15 @@ pub fn config_get_plugin(state: State<'_, AppState>, plugin_id: String) -> Optio
 #[tauri::command]
 pub fn config_set_plugin(state: State<'_, AppState>, plugin_id: String, value: Value) {
     state.config.set_plugin(&plugin_id, value);
+}
+
+#[tauri::command]
+pub fn config_set_plugin_enabled(
+    state: State<'_, AppState>,
+    plugin_id: String,
+    enabled: bool,
+) -> Result<Vec<String>, String> {
+    state.config.set_plugin_enabled(&plugin_id, enabled)
 }
 
 #[tauri::command]

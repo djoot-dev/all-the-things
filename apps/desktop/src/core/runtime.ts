@@ -70,7 +70,12 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     ...externalPlugins.filter((p) => !builtInIds.has(p.manifest.id)),
   ];
 
-  await Promise.all(mergedPlugins.map((plugin) => registry.register(plugin)));
+  const disabledSet = new Set(shell.disabledPlugins);
+  await Promise.all(
+    mergedPlugins.map((plugin) =>
+      registry.register(plugin, { disabled: disabledSet.has(plugin.manifest.id) }),
+    ),
+  );
 
   return { eventBus, commands, registry };
 }

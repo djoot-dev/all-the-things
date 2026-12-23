@@ -36,7 +36,7 @@ export class PluginRegistry {
 
   sidebarItems(): LoadedPluginRecord[] {
     return this.list()
-      .filter((r) => r.manifest.contributes?.sidebar)
+      .filter((r) => r.status !== "disabled" && r.manifest.contributes?.sidebar)
       .sort(
         (a, b) =>
           (a.manifest.contributes?.sidebar?.order ?? 100) -
@@ -44,12 +44,19 @@ export class PluginRegistry {
       );
   }
 
-  async register(plugin: DevHubPlugin): Promise<void> {
+  async register(plugin: DevHubPlugin, options?: { disabled?: boolean }): Promise<void> {
     const { manifest } = plugin;
     if (this.records.has(manifest.id)) {
       throw new Error(`Plugin "${manifest.id}" is already registered.`);
     }
     this.instances.set(manifest.id, plugin);
+    if (options?.disabled) {
+      this.records.set(manifest.id, {
+        manifest,
+        status: "disabled",
+      });
+      return;
+    }
     this.records.set(manifest.id, {
       manifest,
       status: "pending",

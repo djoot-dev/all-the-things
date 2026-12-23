@@ -29,10 +29,18 @@ const linkedPath = ref("");
 const createError = ref<string | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
 
-function broadcastWorkspaceConfigs(payload: LoadedWorkspacePayload) {
+async function broadcastWorkspaceConfigs(payload: LoadedWorkspacePayload) {
+  const disabled = new Set(payload.disabledPlugins ?? []);
   for (const record of runtime.registry.list()) {
     const id = record.manifest.id;
-    runtime.eventBus.emit(`config:${id}:changed`, payload.plugins[id]);
+    const shouldDisable = disabled.has(id);
+    if (shouldDisable && record.status !== "disabled") {
+      await runtime.registry.deactivate(id);
+    } else if (!shouldDisable && record.status === "disabled") {
+      await runtime.registry.activate(id);
+    } else if (!shouldDisable) {
+      runtime.eventBus.emit(`config:${id}:changed`, payload.plugins[id]);
+    }
   }
 }
 
@@ -40,7 +48,7 @@ async function selectWorkspace(id: string) {
   menuOpen.value = false;
   if (id === shell.activeWorkspaceId) return;
   const payload = await shell.switchWorkspace(id);
-  if (payload) broadcastWorkspaceConfigs(payload);
+  if (payload) await broadcastWorkspaceConfigs(payload);
 }
 
 async function pickYamlFile() {
@@ -75,7 +83,7 @@ async function handleCreate() {
   try {
     const payload = await shell.createWorkspace(newName.value, linkedPath.value);
     if (!payload) return;
-    broadcastWorkspaceConfigs(payload);
+    await broadcastWorkspaceConfigs(payload);
     newName.value = "";
     linkedPath.value = "";
     showCreate.value = false;

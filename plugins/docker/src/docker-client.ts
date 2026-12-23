@@ -253,6 +253,8 @@ function classifyError(message: string): DockerErrorKind {
   const lower = message.toLowerCase();
   if (
     lower.includes("enoent") ||
+    lower.includes("no such file or directory") ||
+    lower.includes("os error 2") ||
     lower.includes("not found") ||
     lower.includes("cannot find the file") ||
     lower.includes("is not recognized")
@@ -313,7 +315,7 @@ export async function detectComposeFile(): Promise<string | null> {
     const cfg = await dockerHost.config.get<DockerPluginConfig>();
     const configured = cfg?.composeFile?.trim();
     if (configured) {
-      const fullPath = resolvePath(dockerHost.workspace.path, configured);
+      const fullPath = resolvePath(dockerHost, configured);
       if (await dockerHost.fs.exists(fullPath)) {
         composeFile.value = configured;
         return configured;
@@ -326,7 +328,7 @@ export async function detectComposeFile(): Promise<string | null> {
   }
 
   for (const candidate of COMPOSE_CANDIDATES) {
-    const fullPath = resolvePath(dockerHost.workspace.path, candidate);
+    const fullPath = resolvePath(dockerHost, candidate);
     try {
       if (await dockerHost.fs.exists(fullPath)) {
         composeFile.value = candidate;

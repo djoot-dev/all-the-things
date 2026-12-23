@@ -45,7 +45,7 @@ bun run build        # Typecheck and build the desktop frontend
 
 ## Configuration
 
-- `all-the-things.yaml` — Shared workspace configuration (`workspace`, `enabledPlugins`, and per-plugin config under `plugins.<id>`).
+- `all-the-things.yaml` — Shared workspace configuration (`workspace`, `enabledPlugins`, `disabledPlugins`, and per-plugin config under `plugins.<id>`).
 - `all-the-things.local.yaml` — Gitignored personal overrides.
 - Secrets belong in `.env.local` or the OS keychain (`host.secrets`), not YAML.
 

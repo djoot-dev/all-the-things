@@ -13,6 +13,7 @@
       "name": "@all-the-things/desktop",
       "version": "0.1.0",
       "dependencies": {
+        "@all-the-things/plugin-docker": "workspace:*",
         "@all-the-things/plugin-git": "workspace:*",
         "@all-the-things/plugin-ports": "workspace:*",
         "@all-the-things/plugin-scripts": "workspace:*",
@@ -54,6 +55,17 @@
       "optionalPeers": [
         "vue",
       ],
+    },
+    "plugins/docker": {
+      "name": "@all-the-things/plugin-docker",
+      "version": "0.1.0",
+      "dependencies": {
+        "@all-the-things/plugin-sdk": "workspace:*",
+      },
+      "peerDependencies": {
+        "@lucide/vue": "^1.96.0",
+        "vue": "^3.5.48",
+      },
     },
     "plugins/git": {
       "name": "@all-the-things/plugin-git",
@@ -117,6 +129,8 @@
   },
   "packages": {
     "@all-the-things/desktop": ["@all-the-things/desktop@workspace:apps/desktop"],
+
+    "@all-the-things/plugin-docker": ["@all-the-things/plugin-docker@workspace:plugins/docker"],
 
     "@all-the-things/plugin-git": ["@all-the-things/plugin-git@workspace:plugins/git"],
 

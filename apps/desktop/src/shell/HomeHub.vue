@@ -13,7 +13,9 @@ const router = useRouter();
 const shell = useShellStore();
 
 const cards = computed(() =>
-  runtime.registry.list().filter((r) => r.manifest.contributes?.homeCard !== false),
+  runtime.registry
+    .list()
+    .filter((r) => r.status !== "disabled" && r.manifest.contributes?.homeCard !== false),
 );
 
 function badgeClasses(tone: StatusTone = "neutral", mono = false): string {
