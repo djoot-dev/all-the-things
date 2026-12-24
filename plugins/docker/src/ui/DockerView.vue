@@ -194,6 +194,7 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
+            :aria-pressed="scope === 'all'"
             class="rounded px-2 py-1 transition-colors"
             :class="
               scope === 'all'
@@ -206,6 +207,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
+            :aria-pressed="scope === 'workspace'"
             class="rounded px-2 py-1 transition-colors"
             :class="
               scope === 'workspace'
@@ -223,6 +225,7 @@ onBeforeUnmount(() => {
           <input
             v-model="searchQuery"
             type="text"
+            aria-label="Filter containers"
             placeholder="Filter containers…"
             class="h-8 w-44 rounded-md border border-border-subtle bg-surface-base pl-7 pr-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
@@ -464,11 +467,13 @@ onBeforeUnmount(() => {
                   class="inline-flex h-7 w-7 items-center justify-center rounded border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-50"
                   :disabled="busyContainerIds[container.id]"
                   title="Restart container"
+                  :aria-label="`Restart ${container.names}`"
                   @click="runContainerAction(container, 'restart')"
                 >
                   <RotateCw
                     class="h-3.5 w-3.5"
                     :class="{ 'animate-spin': busyContainerIds[container.id] }"
+                    aria-hidden="true"
                   />
                 </button>
 
@@ -508,10 +513,11 @@ onBeforeUnmount(() => {
                   "
                   :disabled="busyContainerIds[container.id]"
                   :title="confirmRemoveId === container.id ? 'Click again to remove' : 'Remove container'"
+                  :aria-label="confirmRemoveId === container.id ? `Confirm remove ${container.names}` : `Remove ${container.names}`"
                   @click="handleRemoveClick(container)"
                   @blur="confirmRemoveId === container.id && (confirmRemoveId = null)"
                 >
-                  <Trash2 v-if="confirmRemoveId !== container.id" class="h-3.5 w-3.5" />
+                  <Trash2 v-if="confirmRemoveId !== container.id" class="h-3.5 w-3.5" aria-hidden="true" />
                   <span v-else>Confirm</span>
                 </button>
               </div>
@@ -540,9 +546,10 @@ onBeforeUnmount(() => {
           type="button"
           class="inline-flex h-6 w-6 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
           title="Close output"
+          aria-label="Close output drawer"
           @click="closeOutputPane()"
         >
-          <X class="h-3.5 w-3.5" />
+          <X class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
       <pre

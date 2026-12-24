@@ -97,6 +97,7 @@ onMounted(() => {
           v-if="gitState.branches.length > 0"
           :value="gitState.status.branch"
           :disabled="gitState.busy"
+          aria-label="Switch branch"
           class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary focus:border-accent focus:outline-none"
           @change="handleBranchChange"
         >
@@ -169,6 +170,7 @@ onMounted(() => {
         <input
           v-model="commitMessage"
           type="text"
+          aria-label="Commit message"
           placeholder="Commit message (stages required)"
           class="flex-1 rounded-md border border-border-subtle bg-surface-base px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
         />
@@ -221,9 +223,10 @@ onMounted(() => {
                 type="button"
                 class="rounded p-1 text-text-muted hover:bg-surface-base hover:text-text-primary"
                 title="Unstage"
+                :aria-label="`Unstage ${file.path}`"
                 @click="gitUnstageFile(file.path)"
               >
-                <Minus class="h-3.5 w-3.5" />
+                <Minus class="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </li>
           </ul>
@@ -282,19 +285,21 @@ onMounted(() => {
                       : 'text-text-muted hover:bg-surface-base hover:text-status-error'
                   "
                   :title="confirmDiscardPath === file.path ? 'Click again to discard' : 'Discard changes'"
+                  :aria-label="confirmDiscardPath === file.path ? `Confirm discard ${file.path}` : `Discard changes in ${file.path}`"
                   @click="handleDiscard(file.path, file.untracked)"
                   @blur="confirmDiscardPath = null"
                 >
                   <template v-if="confirmDiscardPath === file.path">Confirm</template>
-                  <Undo2 v-else class="h-3.5 w-3.5" />
+                  <Undo2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   class="rounded p-1 text-text-muted hover:bg-surface-base hover:text-text-primary"
                   title="Stage"
+                  :aria-label="`Stage ${file.path}`"
                   @click="gitStageFile(file.path)"
                 >
-                  <Plus class="h-3.5 w-3.5" />
+                  <Plus class="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </li>
@@ -317,9 +322,10 @@ onMounted(() => {
           <button
             type="button"
             class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+            aria-label="Close diff preview"
             @click="clearDiff()"
           >
-            <X class="h-3.5 w-3.5" />
+            <X class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
         <pre

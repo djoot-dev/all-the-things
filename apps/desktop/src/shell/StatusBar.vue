@@ -39,7 +39,7 @@ const updateTitle = computed(() =>
   >
     <div class="flex items-center gap-3">
       <span class="flex items-center gap-1.5">
-        <span class="h-2 w-2 rounded-full bg-status-ok" />
+        <span class="h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
         <span>{{ activeCount }}/{{ totalCount }} plugins active</span>
       </span>
       <PluginSlot

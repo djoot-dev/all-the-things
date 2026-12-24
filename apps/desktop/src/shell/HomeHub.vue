@@ -93,6 +93,7 @@ async function reloadPlugin(pluginId: string) {
           v-else
           role="button"
           tabindex="0"
+          :aria-label="`Open ${record.manifest.name}`"
           class="flex cursor-pointer flex-col gap-3 rounded-xl border border-border-subtle bg-surface-elevated p-5 text-left transition-colors hover:border-accent/40 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           @click="openPlugin(record.manifest.id)"
           @keydown.enter.prevent="openPlugin(record.manifest.id)"

@@ -131,6 +131,7 @@ async function copyLogs(item: ManagedScript): Promise<void> {
         <input
           v-model="query"
           type="text"
+          aria-label="Filter scripts"
           placeholder="Filter scripts..."
           class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
         />
@@ -139,6 +140,7 @@ async function copyLogs(item: ManagedScript): Promise<void> {
       <div class="flex flex-wrap items-center gap-1">
         <button
           type="button"
+          :aria-pressed="activeFilter === 'all'"
           class="rounded-md px-2.5 py-1 text-xs transition-colors"
           :class="
             activeFilter === 'all'
@@ -151,6 +153,7 @@ async function copyLogs(item: ManagedScript): Promise<void> {
         </button>
         <button
           type="button"
+          :aria-pressed="activeFilter === 'favorites'"
           class="rounded-md px-2.5 py-1 text-xs transition-colors"
           :class="
             activeFilter === 'favorites'
@@ -165,6 +168,7 @@ async function copyLogs(item: ManagedScript): Promise<void> {
           v-for="source in availableSources"
           :key="source"
           type="button"
+          :aria-pressed="activeFilter === source"
           class="rounded-md px-2.5 py-1 text-xs transition-colors"
           :class="
             activeFilter === source
@@ -199,12 +203,14 @@ async function copyLogs(item: ManagedScript): Promise<void> {
           <div class="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              class="text-text-muted hover:text-text-primary"
+              class="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
               :title="item.expanded ? 'Collapse logs' : 'Expand logs'"
+              :aria-label="`${item.expanded ? 'Collapse' : 'Expand'} logs for ${item.script.name}`"
+              :aria-expanded="item.expanded"
               @click="item.expanded = !item.expanded"
             >
-              <ChevronDown v-if="item.expanded" class="h-4 w-4" />
-              <ChevronRight v-else class="h-4 w-4" />
+              <ChevronDown v-if="item.expanded" class="h-4 w-4" aria-hidden="true" />
+              <ChevronRight v-else class="h-4 w-4" aria-hidden="true" />
             </button>
             <span class="h-2 w-2 shrink-0 rounded-full" :class="statusDot(item)" />
             <div class="min-w-0">
@@ -240,9 +246,11 @@ async function copyLogs(item: ManagedScript): Promise<void> {
               class="rounded p-1.5 transition-colors hover:bg-surface-hover"
               :class="item.favorite ? 'text-status-warn' : 'text-text-muted hover:text-text-primary'"
               :title="item.favorite ? 'Remove favorite' : 'Pin as favorite'"
+              :aria-label="item.favorite ? `Remove ${item.script.name} from favorites` : `Pin ${item.script.name} as favorite`"
+              :aria-pressed="item.favorite"
               @click="toggleFavorite(item.script.id)"
             >
-              <Star class="h-3.5 w-3.5" :fill="item.favorite ? 'currentColor' : 'none'" />
+              <Star class="h-3.5 w-3.5" :fill="item.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
             </button>
 
             <button

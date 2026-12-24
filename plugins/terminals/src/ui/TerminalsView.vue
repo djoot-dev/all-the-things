@@ -224,10 +224,17 @@ onBeforeUnmount(() => {
     <div
       class="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface-elevated px-3"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label="Terminal sessions"
+        class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+      >
         <div
           v-for="tab in terminalTabs"
           :key="tab.id"
+          role="tab"
+          tabindex="0"
+          :aria-selected="tab.id === activeTabId"
           class="group flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors"
           :class="
             tab.id === activeTabId
@@ -235,17 +242,21 @@ onBeforeUnmount(() => {
               : 'border-transparent text-text-muted hover:bg-surface-hover hover:text-text-primary'
           "
           @click="selectTab(tab.id)"
+          @keydown.enter.prevent="selectTab(tab.id)"
+          @keydown.space.prevent="selectTab(tab.id)"
         >
           <span
             class="h-1.5 w-1.5 shrink-0 rounded-full"
             :class="tab.running ? 'bg-status-ok' : 'bg-text-muted/50'"
+            aria-hidden="true"
           />
-          <Terminal class="h-3.5 w-3.5 shrink-0 text-accent" />
+          <Terminal class="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
           <input
             v-if="editingTabId === tab.id"
             ref="renameInputRef"
             v-model="editingTitle"
             type="text"
+            aria-label="Rename terminal tab"
             class="w-28 rounded border border-accent bg-surface-elevated px-1 py-0.5 text-xs text-text-primary outline-none"
             @click.stop
             @keydown.enter.prevent="commitRename(tab.id)"
@@ -264,9 +275,10 @@ onBeforeUnmount(() => {
             type="button"
             class="ml-0.5 rounded p-0.5 text-text-muted opacity-60 hover:bg-surface-hover hover:text-text-primary hover:opacity-100"
             title="Close terminal"
+            :aria-label="`Close ${tab.title}`"
             @click.stop="handleCloseTab(tab.id)"
           >
-            <X class="h-3 w-3" />
+            <X class="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
 
@@ -274,9 +286,10 @@ onBeforeUnmount(() => {
           type="button"
           class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-primary"
           title="New terminal"
+          aria-label="New terminal"
           @click="handleNewTab"
         >
-          <Plus class="h-4 w-4" />
+          <Plus class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 

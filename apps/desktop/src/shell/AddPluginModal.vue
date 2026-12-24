@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { X, Puzzle } from "@lucide/vue";
 import type { Capability } from "@all-the-things/plugin-sdk";
@@ -131,12 +131,24 @@ async function submit() {
     submitting.value = false;
   }
 }
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "Escape" && shell.addPluginModalOpen) {
+    close();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKeyDown));
+onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
 </script>
 
 <template>
   <Teleport to="body">
     <div
       v-if="shell.addPluginModalOpen"
+      role="dialog"
+      aria-modal="true"
+      aria-label="New Plugin"
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
       @click.self="close"
     >
@@ -146,15 +158,16 @@ async function submit() {
       >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 font-semibold text-text-primary">
-            <Puzzle class="h-4 w-4 text-accent" />
+            <Puzzle class="h-4 w-4 text-accent" aria-hidden="true" />
             <span>New Plugin</span>
           </div>
           <button
             type="button"
             class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+            aria-label="Close new plugin modal"
             @click="close"
           >
-            <X class="h-4 w-4" />
+            <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -205,6 +218,7 @@ async function submit() {
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
+              :aria-pressed="scope === 'user'"
               class="rounded-md border px-3 py-2 text-left transition-colors"
               :class="
                 scope === 'user'
@@ -218,6 +232,7 @@ async function submit() {
             </button>
             <button
               type="button"
+              :aria-pressed="scope === 'workspace'"
               class="rounded-md border px-3 py-2 text-left transition-colors"
               :class="
                 scope === 'workspace'
@@ -240,6 +255,7 @@ async function submit() {
               v-for="cap in ALL_CAPABILITIES"
               :key="cap"
               type="button"
+              :aria-pressed="capabilities.includes(cap)"
               class="rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors"
               :class="
                 capabilities.includes(cap)
@@ -259,7 +275,7 @@ async function submit() {
           <span>Include starter JSON-RPC stdio sidecar (<code class="font-mono">sidecar.mjs</code>)</span>
         </label>
 
-        <p v-if="error" class="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-xs text-status-error">
+        <p v-if="error" role="alert" class="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-xs text-status-error">
           {{ error }}
         </p>
 

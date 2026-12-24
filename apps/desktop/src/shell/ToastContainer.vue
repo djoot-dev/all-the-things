@@ -6,10 +6,16 @@ const shell = useShellStore();
 </script>
 
 <template>
-  <div class="pointer-events-none fixed right-4 bottom-10 z-40 flex flex-col gap-2">
+  <div
+    role="region"
+    aria-label="Notifications"
+    aria-live="polite"
+    class="pointer-events-none fixed right-4 bottom-10 z-40 flex flex-col gap-2"
+  >
     <div
       v-for="toast in shell.toasts"
       :key="toast.id"
+      :role="toast.level === 'error' ? 'alert' : 'status'"
       class="pointer-events-auto flex w-80 items-start justify-between gap-3 rounded-lg border border-border-subtle bg-surface-elevated p-3 shadow-lg"
     >
       <div class="min-w-0">
@@ -27,10 +33,11 @@ const shell = useShellStore();
       </div>
       <button
         type="button"
-        class="text-text-muted hover:text-text-primary"
+        class="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+        aria-label="Dismiss notification"
         @click="shell.dismissToast(toast.id)"
       >
-        <X class="h-3.5 w-3.5" />
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   </div>

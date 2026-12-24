@@ -126,8 +126,21 @@ function onClickOutside(e: MouseEvent) {
   }
 }
 
-onMounted(() => document.addEventListener("mousedown", onClickOutside));
-onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "Escape" && menuOpen.value) {
+    menuOpen.value = false;
+    showCreate.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("mousedown", onClickOutside);
+  window.addEventListener("keydown", onKeyDown);
+});
+onUnmounted(() => {
+  document.removeEventListener("mousedown", onClickOutside);
+  window.removeEventListener("keydown", onKeyDown);
+});
 </script>
 
 <template>
@@ -145,14 +158,19 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
         <button
           type="button"
           class="flex items-center gap-1.5 truncate rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary transition-colors hover:bg-surface-hover"
+          aria-haspopup="menu"
+          :aria-expanded="menuOpen"
+          :aria-label="`Switch workspace (current: ${shell.workspace.name})`"
           @click="menuOpen = !menuOpen"
         >
           <span class="max-w-40 truncate">{{ shell.workspace.name }}</span>
-          <ChevronDown class="h-3 w-3 text-text-muted" />
+          <ChevronDown class="h-3 w-3 text-text-muted" aria-hidden="true" />
         </button>
 
         <div
           v-if="menuOpen"
+          role="menu"
+          aria-label="Workspaces"
           class="absolute top-full left-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated shadow-2xl"
         >
           <div class="flex flex-col p-1.5">
@@ -188,6 +206,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
                 v-model="newName"
                 autofocus
                 type="text"
+                aria-label="Workspace name"
                 placeholder="Workspace name (e.g. Work)"
                 class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary focus:border-accent focus:outline-none"
               />
@@ -195,6 +214,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
                 <input
                   v-model="linkedPath"
                   type="text"
+                  aria-label="Folder or YAML path"
                   placeholder="Folder or YAML path (optional)"
                   class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
                 />

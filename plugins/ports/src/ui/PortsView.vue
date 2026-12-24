@@ -100,6 +100,7 @@ onUnmounted(() => {
       <div class="flex items-center gap-2">
         <button
           type="button"
+          :aria-pressed="portsState.autoRefresh"
           class="rounded-md border px-2.5 py-1.5 text-xs transition-colors"
           :class="
             portsState.autoRefresh
@@ -134,6 +135,7 @@ onUnmounted(() => {
         <input
           v-model="query"
           type="text"
+          aria-label="Filter ports by port, process, or PID"
           placeholder="Filter by port, process, or PID..."
           class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
         />
@@ -144,6 +146,7 @@ onUnmounted(() => {
           v-model="probeInput"
           type="text"
           inputmode="numeric"
+          aria-label="Port number to check"
           placeholder="Check port"
           class="w-24 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
         />

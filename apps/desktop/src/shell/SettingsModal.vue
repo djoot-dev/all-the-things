@@ -194,16 +194,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
             <input
               v-model="searchQuery"
               type="text"
+              aria-label="Filter settings"
               placeholder="Filter settings..."
               class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-2 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </label>
 
-          <nav class="flex-1 space-y-0.5 overflow-y-auto">
+          <nav aria-label="Settings sections" class="flex-1 space-y-0.5 overflow-y-auto">
             <button
               v-for="item in filteredNavItems"
               :key="item.id"
               type="button"
+              :aria-current="shell.settingsSection === item.id ? 'page' : undefined"
               class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors"
               :class="
                 shell.settingsSection === item.id
@@ -290,6 +292,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     v-for="meta in APP_THEME_META"
                     :key="meta.id"
                     type="button"
+                    :aria-pressed="shell.theme === meta.id"
                     class="flex items-start justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
                     :class="
                       shell.theme === meta.id
@@ -411,6 +414,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                       <button
                         v-if="record.settings && record.status !== 'disabled'"
                         type="button"
+                        :aria-expanded="activePluginSettingsId === record.manifest.id"
                         class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
                         @click="
                           activePluginSettingsId =
@@ -443,9 +447,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         type="button"
                         class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
                         title="Reload plugin"
+                        :aria-label="`Reload ${record.manifest.name}`"
                         @click="void runtime.registry.reload(record.manifest.id)"
                       >
-                        <RefreshCw class="h-3.5 w-3.5" />
+                        <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>

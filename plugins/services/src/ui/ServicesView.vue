@@ -168,6 +168,7 @@ onMounted(() => {
                   v-if="item.resolved && item.resolved.availableProfiles.length > 1"
                   :value="item.resolved.profileName"
                   :disabled="item.status === 'running' || item.status === 'starting'"
+                  :aria-label="`Launch profile for ${item.config.id}`"
                   class="mr-1 rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 text-[11px] text-text-primary focus:outline-none disabled:opacity-50"
                   @change="onProfileChange(item, $event)"
                 >
@@ -184,28 +185,31 @@ onMounted(() => {
                   type="button"
                   class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-status-ok disabled:pointer-events-none disabled:opacity-40"
                   title="Start"
+                  :aria-label="`Start ${item.config.id}`"
                   :disabled="item.status === 'running' || item.status === 'starting'"
                   @click="void startService(item.config.id)"
                 >
-                  <Play class="h-3 w-3" />
+                  <Play class="h-3 w-3" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-status-error disabled:pointer-events-none disabled:opacity-40"
                   title="Stop"
+                  :aria-label="`Stop ${item.config.id}`"
                   :disabled="item.status !== 'running' && item.status !== 'starting'"
                   @click="void stopService(item.config.id)"
                 >
-                  <Square class="h-3 w-3" />
+                  <Square class="h-3 w-3" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
                   title="Restart"
+                  :aria-label="`Restart ${item.config.id}`"
                   :disabled="item.status === 'starting'"
                   @click="void restartService(item.config.id)"
                 >
-                  <RotateCw class="h-3 w-3" />
+                  <RotateCw class="h-3 w-3" aria-hidden="true" />
                 </button>
 
                 <button
@@ -213,9 +217,11 @@ onMounted(() => {
                   class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated transition-colors hover:bg-surface-hover"
                   :class="item.expanded ? 'border-accent/50 text-accent' : 'text-text-muted hover:text-text-primary'"
                   title="Toggle logs"
+                  :aria-label="`${item.expanded ? 'Hide' : 'Show'} logs for ${item.config.id}`"
+                  :aria-expanded="item.expanded"
                   @click="toggleLogs(item.config.id)"
                 >
-                  <ScrollText class="h-3 w-3" />
+                  <ScrollText class="h-3 w-3" aria-hidden="true" />
                 </button>
 
                 <button
@@ -223,9 +229,10 @@ onMounted(() => {
                   type="button"
                   class="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
                   :title="item.openUrl"
+                  :aria-label="`Open ${item.config.id} in browser (${item.openUrl})`"
                   @click="openExternal(item.openUrl)"
                 >
-                  <ExternalLink class="h-3 w-3" />
+                  <ExternalLink class="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
             </div>
