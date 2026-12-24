@@ -31,14 +31,15 @@ function decline() {
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="current"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Trust External Plugin"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[1px]"
-    >
-      <div class="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl">
+    <Transition name="att-modal">
+      <div
+        v-if="current"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Trust External Plugin"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      >
+        <div class="att-modal-panel flex w-full max-w-md flex-col gap-4 rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <ShieldAlert class="h-5 w-5 shrink-0 text-status-warn" aria-hidden="true" />
@@ -99,7 +100,7 @@ function decline() {
           </button>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            class="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
             :disabled="busy"
             @click="void approve()"
           >
@@ -109,5 +110,6 @@ function decline() {
         </div>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>

@@ -217,18 +217,19 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="shell.addPluginModalOpen"
-      role="dialog"
-      aria-modal="true"
-      aria-label="New Plugin"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-      @click.self="close"
-    >
-      <form
-        class="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl"
-        @submit.prevent="void submit()"
+    <Transition name="att-modal">
+      <div
+        v-if="shell.addPluginModalOpen"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New Plugin"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+        @click.self="close"
       >
+        <form
+          class="att-modal-panel flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl"
+          @submit.prevent="void submit()"
+        >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 font-semibold text-text-primary">
             <Puzzle class="h-4 w-4 text-accent" aria-hidden="true" />
@@ -435,7 +436,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           </button>
           <button
             type="submit"
-            class="rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            class="rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
             :disabled="!canSubmit"
           >
             {{
@@ -451,5 +452,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
         </div>
       </form>
     </div>
+    </Transition>
   </Teleport>
 </template>

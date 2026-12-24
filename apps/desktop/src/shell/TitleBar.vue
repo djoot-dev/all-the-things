@@ -14,6 +14,8 @@ import {
 import { RUNTIME_KEY } from "../core/runtime";
 import {
   APP_THEME_LABELS,
+  APP_THEME_META,
+  type AppTheme,
   useShellStore,
   type LoadedWorkspacePayload,
 } from "../stores/shell";
@@ -22,12 +24,24 @@ import AppLogo from "../components/AppLogo.vue";
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
 
+const isMac =
+  typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac");
+const shortcutPalette = isMac ? "⌘K" : "Ctrl+K";
+const shortcutSettings = isMac ? "⌘," : "Ctrl+,";
+
 const menuOpen = ref(false);
+const themeMenuOpen = ref(false);
 const showCreate = ref(false);
 const newName = ref("");
 const linkedPath = ref("");
 const createError = ref<string | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
+const themeMenuRef = ref<HTMLElement | null>(null);
+
+function selectTheme(next: AppTheme) {
+  shell.applyTheme(next);
+  themeMenuOpen.value = false;
+}
 
 async function broadcastWorkspaceConfigs(payload: LoadedWorkspacePayload) {
   const disabled = new Set(payload.disabledPlugins ?? []);
@@ -124,12 +138,20 @@ function onClickOutside(e: MouseEvent) {
     menuOpen.value = false;
     showCreate.value = false;
   }
+  if (themeMenuRef.value && !themeMenuRef.value.contains(e.target as Node)) {
+    themeMenuOpen.value = false;
+  }
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (e.key === "Escape" && menuOpen.value) {
-    menuOpen.value = false;
-    showCreate.value = false;
+  if (e.key === "Escape") {
+    if (menuOpen.value) {
+      menuOpen.value = false;
+      showCreate.value = false;
+    }
+    if (themeMenuOpen.value) {
+      themeMenuOpen.value = false;
+    }
   }
 }
 
@@ -167,12 +189,13 @@ onUnmounted(() => {
           <ChevronDown class="h-3 w-3 text-text-muted" aria-hidden="true" />
         </button>
 
-        <div
-          v-if="menuOpen"
-          role="menu"
-          aria-label="Workspaces"
-          class="absolute top-full left-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated shadow-2xl"
-        >
+        <Transition name="att-popover">
+          <div
+            v-if="menuOpen"
+            role="menu"
+            aria-label="Workspaces"
+            class="absolute top-full left-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated shadow-2xl"
+          >
           <div class="flex flex-col p-1.5">
             <div class="px-2 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase">
               Workspaces
@@ -251,7 +274,7 @@ onUnmounted(() => {
                 </button>
                 <button
                   type="submit"
-                  class="rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                  class="rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98]"
                 >
                   Create
                 </button>
@@ -259,12 +282,13 @@ onUnmounted(() => {
             </form>
           </div>
         </div>
+        </Transition>
       </div>
     </div>
 
     <button
       type="button"
-      class="flex w-full max-w-md items-center justify-between gap-2 rounded-md border border-border-subtle bg-surface-base px-3 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+      class="flex w-full max-w-md items-center justify-between gap-2 rounded-md border border-border-subtle bg-surface-base px-3 py-1.5 text-xs text-text-muted transition-colors hover:border-accent/40 hover:bg-surface-hover hover:text-text-primary active:scale-[0.995]"
       @click="shell.commandPaletteOpen = true"
     >
       <span class="flex items-center gap-2">
@@ -274,33 +298,82 @@ onUnmounted(() => {
       <kbd
         class="rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-muted"
       >
-        Ctrl+K
+        {{ shortcutPalette }}
       </kbd>
     </button>
 
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+        class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
         title="Open workspace config YAML"
         @click="void shell.openWorkspaceConfig()"
       >
         <FileCode class="h-3.5 w-3.5" />
         <span>Config</span>
       </button>
+
+      <div ref="themeMenuRef" class="relative">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
+          aria-haspopup="menu"
+          :aria-expanded="themeMenuOpen"
+          :title="`Switch theme (current: ${APP_THEME_LABELS[shell.theme]})`"
+          @click="themeMenuOpen = !themeMenuOpen"
+        >
+          <span
+            class="h-2.5 w-2.5 shrink-0 rounded-full border border-border-subtle"
+            :style="{ backgroundColor: APP_THEME_META.find((t) => t.id === shell.theme)?.swatches.accent }"
+            aria-hidden="true"
+          />
+          <Palette class="h-3.5 w-3.5" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ APP_THEME_LABELS[shell.theme] }}</span>
+        </button>
+
+        <Transition name="att-popover">
+          <div
+            v-if="themeMenuOpen"
+            role="menu"
+            aria-label="Choose theme"
+            class="absolute top-full right-0 z-40 mt-1.5 w-60 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated p-1.5 shadow-2xl"
+          >
+            <div class="px-2 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase">
+              Theme
+            </div>
+            <button
+              v-for="t in APP_THEME_META"
+              :key="t.id"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="shell.theme === t.id"
+              class="flex w-full items-center justify-between gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-hover"
+              :class="shell.theme === t.id ? 'bg-accent/10 text-text-primary' : 'text-text-muted hover:text-text-primary'"
+              @click="selectTheme(t.id)"
+            >
+              <span class="flex min-w-0 items-center gap-2.5">
+                <span class="flex shrink-0 items-center -space-x-1" aria-hidden="true">
+                  <span
+                    class="h-3.5 w-3.5 rounded-full border border-border-subtle"
+                    :style="{ backgroundColor: t.swatches.base }"
+                  />
+                  <span
+                    class="h-3.5 w-3.5 rounded-full border border-border-subtle"
+                    :style="{ backgroundColor: t.swatches.accent }"
+                  />
+                </span>
+                <span class="truncate text-xs font-medium">{{ t.label }}</span>
+              </span>
+              <Check v-if="shell.theme === t.id" class="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+            </button>
+          </div>
+        </Transition>
+      </div>
+
       <button
         type="button"
-        class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-        :title="`Switch theme (current: ${APP_THEME_LABELS[shell.theme]})`"
-        @click="shell.cycleTheme()"
-      >
-        <Palette class="h-3.5 w-3.5" />
-        <span>{{ APP_THEME_LABELS[shell.theme] }}</span>
-      </button>
-      <button
-        type="button"
-        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-        title="Settings (Ctrl+,)"
+        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
+        :title="`Settings (${shortcutSettings})`"
         aria-label="Settings"
         @click="shell.openSettings()"
       >

@@ -157,6 +157,9 @@ const modKey = isMac ? "⌘" : "Ctrl";
 const shortcuts = computed(() => [
   { keys: `${modKey}+K`, action: "Open Command Palette" },
   { keys: `${modKey}+,`, action: "Open Settings" },
+  { keys: `${modKey}+B`, action: "Toggle Sidebar" },
+  { keys: `${modKey}+1`, action: "Go to Home Hub" },
+  { keys: `${modKey}+2–9`, action: "Jump to sidebar module" },
   { keys: "Esc", action: "Close active modal or palette" },
 ]);
 
@@ -216,17 +219,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="shell.settingsOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Settings"
-      @click.self="close"
-    >
+    <Transition name="att-modal">
       <div
-        class="flex h-[min(560px,86vh)] w-full max-w-3xl overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated shadow-2xl"
+        v-if="shell.settingsOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        @click.self="close"
       >
+        <div
+          class="att-modal-panel flex h-[min(560px,86vh)] w-full max-w-3xl overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated shadow-2xl"
+        >
         <!-- Left Rail -->
         <aside
           class="flex w-52 shrink-0 flex-col border-r border-border-subtle bg-surface-base/70 p-3"
@@ -678,5 +682,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
         </div>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>
