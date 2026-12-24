@@ -3,7 +3,9 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
+
+use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DiscoveredPlugin {
@@ -24,65 +26,103 @@ fn user_plugins_dir(app: &AppHandle) -> Option<PathBuf> {
         .map(|dir| dir.join("plugins"))
 }
 
+fn scan_plugin_dir(
+    path: &Path,
+    scope: &'static str,
+    id_override: Option<&str>,
+    found: &mut HashMap<String, DiscoveredPlugin>,
+) {
+    if !path.is_dir() {
+        return;
+    }
+    let manifest_path = path.join("manifest.json");
+    if !manifest_path.is_file() {
+        return;
+    }
+    let Ok(raw) = fs::read_to_string(&manifest_path) else {
+        return;
+    };
+    let Ok(manifest) = serde_json::from_str::<Value>(&raw) else {
+        return;
+    };
+    let Some(id) = id_override
+        .map(String::from)
+        .or_else(|| manifest.get("id").and_then(Value::as_str).map(String::from))
+    else {
+        return;
+    };
+
+    let entry_file = manifest
+        .get("entry")
+        .and_then(Value::as_str)
+        .unwrap_or("index.js");
+    let entry_path = path.join(entry_file);
+    if !entry_path.is_file() {
+        return;
+    }
+
+    found.insert(
+        id.clone(),
+        DiscoveredPlugin {
+            id,
+            manifest,
+            entry_path: entry_path.to_string_lossy().to_string(),
+            dir_path: path.to_string_lossy().to_string(),
+            scope,
+        },
+    );
+}
+
 fn scan_dir(dir: &Path, scope: &'static str, found: &mut HashMap<String, DiscoveredPlugin>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
 
     for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let manifest_path = path.join("manifest.json");
-        if !manifest_path.is_file() {
-            continue;
-        }
-        let Ok(raw) = fs::read_to_string(&manifest_path) else {
-            continue;
-        };
-        let Ok(manifest) = serde_json::from_str::<Value>(&raw) else {
-            continue;
-        };
-        let Some(id) = manifest.get("id").and_then(Value::as_str).map(String::from) else {
-            continue;
-        };
-
-        let entry_file = manifest
-            .get("entry")
-            .and_then(Value::as_str)
-            .unwrap_or("index.js");
-        let entry_path = path.join(entry_file);
-        if !entry_path.is_file() {
-            continue;
-        }
-
-        found.insert(
-            id.clone(),
-            DiscoveredPlugin {
-                id,
-                manifest,
-                entry_path: entry_path.to_string_lossy().to_string(),
-                dir_path: path.to_string_lossy().to_string(),
-                scope,
-            },
-        );
+        scan_plugin_dir(&entry.path(), scope, None, found);
     }
 }
 
-/// Discovers external plugins from the user directory and the active workspace.
+/// Discovers external plugins from the user directory, the active workspace's
+/// `.all-the-things/plugins` folder, and any local path `pluginSources` in `all-the-things.yaml`.
 /// Workspace plugins override user plugins sharing the same `id`.
 #[tauri::command]
-pub fn plugins_discover(app: AppHandle, workspace_path: String) -> Vec<DiscoveredPlugin> {
+pub fn plugins_discover(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_path: String,
+) -> Vec<DiscoveredPlugin> {
     let mut found: HashMap<String, DiscoveredPlugin> = HashMap::new();
 
     if let Some(user_dir) = user_plugins_dir(&app) {
         scan_dir(&user_dir, "user", &mut found);
     }
-    let workspace_dir = PathBuf::from(workspace_path)
-        .join(".all-the-things")
-        .join("plugins");
+    let workspace_root = PathBuf::from(&workspace_path);
+    let workspace_dir = workspace_root.join(".all-the-things").join("plugins");
     scan_dir(&workspace_dir, "workspace", &mut found);
+
+    // Also load any local-path declarative `pluginSources` from all-the-things.yaml.
+    for spec in state.config.plugin_sources() {
+        let src = spec.source.trim();
+        if src.is_empty()
+            || src.starts_with("github:")
+            || src.starts_with("http://")
+            || src.starts_with("https://")
+        {
+            continue;
+        }
+        let candidate = if Path::new(src).is_absolute() {
+            PathBuf::from(src)
+        } else {
+            workspace_root.join(src)
+        };
+        let id_hint = if spec.id.trim().is_empty() {
+            None
+        } else {
+            Some(spec.id.trim())
+        };
+        scan_plugin_dir(&candidate, "workspace", id_hint, &mut found);
+    }
 
     let mut list: Vec<DiscoveredPlugin> = found.into_values().collect();
     list.sort_by(|a, b| a.id.cmp(&b.id));

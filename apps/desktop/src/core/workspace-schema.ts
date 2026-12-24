@@ -60,6 +60,23 @@ export function buildWorkspaceJsonSchema(manifests: PluginManifest[]): Record<st
           examples: pluginIds,
         },
       },
+      pluginSources: {
+        type: "array",
+        description:
+          "Declarative external plugin sources (local paths relative to workspace root, github:owner/repo[@ref], or HTTPS URLs).",
+        items: {
+          type: "object",
+          required: ["id", "source"],
+          additionalProperties: false,
+          properties: {
+            id: { type: "string", description: "Unique plugin ID." },
+            source: {
+              type: "string",
+              description: "Local directory path, github:owner/repo[@ref], or HTTPS URL.",
+            },
+          },
+        },
+      },
       plugins: {
         type: "object",
         description: "Per-plugin configuration sections keyed by plugin ID.",

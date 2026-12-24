@@ -73,11 +73,17 @@ export interface WorkspaceRegistry {
   workspaces: WorkspaceEntry[];
 }
 
+export interface PluginSourceSpec {
+  id: string;
+  source: string;
+}
+
 export interface LoadedWorkspacePayload {
   path: string;
   workspace: { name: string };
   enabledPlugins?: string[];
   disabledPlugins?: string[];
+  pluginSources?: PluginSourceSpec[];
   plugins: Record<string, unknown>;
   registry: WorkspaceRegistry;
 }
@@ -117,6 +123,8 @@ export const useShellStore = defineStore("shell", () => {
   const workspaces = ref<WorkspaceEntry[]>([]);
   const activeWorkspaceId = ref("default");
   const disabledPlugins = ref<string[]>([]);
+  const pluginSources = ref<PluginSourceSpec[]>([]);
+  const missingPluginSources = ref<PluginSourceSpec[]>([]);
   const pluginOrder = ref<string[]>(loadPluginOrder());
   const configDir = ref("");
   const pluginsDir = ref("");
@@ -165,6 +173,7 @@ export const useShellStore = defineStore("shell", () => {
     if (payload.path) workspace.value.path = payload.path;
     if (payload.workspace?.name) workspace.value.name = payload.workspace.name;
     disabledPlugins.value = payload.disabledPlugins ?? [];
+    pluginSources.value = payload.pluginSources ?? [];
     workspaces.value = payload.registry.workspaces;
     activeWorkspaceId.value = payload.registry.active;
   }
@@ -309,6 +318,8 @@ export const useShellStore = defineStore("shell", () => {
     workspaces,
     activeWorkspaceId,
     disabledPlugins,
+    pluginSources,
+    missingPluginSources,
     pluginOrder,
     configDir,
     pluginsDir,

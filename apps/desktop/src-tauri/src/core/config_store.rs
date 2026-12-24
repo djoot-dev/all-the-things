@@ -12,6 +12,12 @@ pub struct WorkspaceMeta {
     pub env_files: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PluginSourceSpec {
+    pub id: String,
+    pub source: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceConfig {
     pub workspace: WorkspaceMeta,
@@ -19,6 +25,8 @@ pub struct WorkspaceConfig {
     pub enabled_plugins: Vec<String>,
     #[serde(default, rename = "disabledPlugins", skip_serializing_if = "Vec::is_empty")]
     pub disabled_plugins: Vec<String>,
+    #[serde(default, rename = "pluginSources", skip_serializing_if = "Vec::is_empty")]
+    pub plugin_sources: Vec<PluginSourceSpec>,
     #[serde(default)]
     pub plugins: HashMap<String, Value>,
 }
@@ -31,6 +39,8 @@ struct LocalOverrideConfig {
     pub enabled_plugins: Vec<String>,
     #[serde(default, rename = "disabledPlugins", skip_serializing_if = "Vec::is_empty")]
     pub disabled_plugins: Vec<String>,
+    #[serde(default, rename = "pluginSources", skip_serializing_if = "Vec::is_empty")]
+    pub plugin_sources: Vec<PluginSourceSpec>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub plugins: HashMap<String, Value>,
 }
@@ -267,6 +277,7 @@ impl ConfigStore {
                 },
                 enabled_plugins: Vec::new(),
                 disabled_plugins: Vec::new(),
+                plugin_sources: Vec::new(),
                 plugins: HashMap::new(),
             }
         };
@@ -289,6 +300,9 @@ impl ConfigStore {
             platform: platform.to_string(),
             env_files: env_map,
         };
+        for spec in &mut cfg.plugin_sources {
+            spec.source = interpolate_string(&spec.source, &ctx);
+        }
         for value in cfg.plugins.values_mut() {
             let taken = std::mem::take(value);
             *value = resolve_config_value(taken, &ctx);
@@ -384,6 +398,10 @@ impl ConfigStore {
 
     pub fn config_path(&self) -> Option<PathBuf> {
         self.active_file.lock().unwrap().clone()
+    }
+
+    pub fn plugin_sources(&self) -> Vec<PluginSourceSpec> {
+        self.config.lock().unwrap().plugin_sources.clone()
     }
 }
 
@@ -486,6 +504,13 @@ fn merge_workspace_config(base: &mut WorkspaceConfig, local: LocalOverrideConfig
     for plugin_id in local.disabled_plugins {
         if !base.disabled_plugins.contains(&plugin_id) {
             base.disabled_plugins.push(plugin_id);
+        }
+    }
+    for spec in local.plugin_sources {
+        if let Some(existing) = base.plugin_sources.iter_mut().find(|s| s.id == spec.id) {
+            existing.source = spec.source;
+        } else {
+            base.plugin_sources.push(spec);
         }
     }
     for (plugin_id, overlay) in local.plugins {
@@ -797,6 +822,10 @@ mod tests {
             },
             enabled_plugins: vec!["services".into()],
             disabled_plugins: vec!["docker".into()],
+            plugin_sources: vec![PluginSourceSpec {
+                id: "team-links".into(),
+                source: "./tools/team-links".into(),
+            }],
             plugins: HashMap::from([("services".into(), json!({ "groups": [] }))]),
         };
         let local = LocalOverrideConfig {
@@ -806,6 +835,10 @@ mod tests {
             }),
             enabled_plugins: vec!["docker".into(), "ports".into()],
             disabled_plugins: vec!["git".into()],
+            plugin_sources: vec![PluginSourceSpec {
+                id: "my-tool".into(),
+                source: "github:me/att-my-tool@v1.0.0".into(),
+            }],
             plugins: HashMap::from([("ports".into(), json!({ "pollMs": 2000 }))]),
         };
 
@@ -814,6 +847,7 @@ mod tests {
         assert_eq!(base.workspace.env_files, vec![".env", ".env.local"]);
         assert_eq!(base.enabled_plugins, vec!["services", "docker", "ports"]);
         assert_eq!(base.disabled_plugins, vec!["git"]);
+        assert_eq!(base.plugin_sources.len(), 2);
         assert!(base.plugins.contains_key("services"));
         assert_eq!(base.plugins["ports"]["pollMs"], 2000);
     }

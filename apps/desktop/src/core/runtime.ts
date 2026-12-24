@@ -83,6 +83,17 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     ),
   );
 
+  // Track declared remote/missing pluginSources so the UI can prompt to install them.
+  const loadedIds = new Set(mergedPlugins.map((p) => p.manifest.id));
+  shell.missingPluginSources = shell.pluginSources.filter((spec) => !loadedIds.has(spec.id));
+  if (shell.missingPluginSources.length > 0) {
+    shell.pushToast("workspace", {
+      level: "info",
+      title: `${shell.missingPluginSources.length} workspace plugin(s) not installed`,
+      body: `Declared in all-the-things.yaml: ${shell.missingPluginSources.map((s) => s.id).join(", ")}`,
+    });
+  }
+
   const syncWorkspaceSchema = async (notify = false) => {
     if (!isTauri()) return;
     try {

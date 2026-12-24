@@ -25,6 +25,8 @@ pub struct LoadedWorkspace {
     pub enabled_plugins: Vec<String>,
     #[serde(rename = "disabledPlugins")]
     pub disabled_plugins: Vec<String>,
+    #[serde(rename = "pluginSources")]
+    pub plugin_sources: Vec<crate::core::config_store::PluginSourceSpec>,
     pub plugins: std::collections::HashMap<String, Value>,
     pub registry: WorkspaceRegistry,
 }
@@ -44,6 +46,7 @@ pub fn config_load(
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
+        plugin_sources: cfg.plugin_sources,
         plugins: cfg.plugins,
         registry,
     })
@@ -68,6 +71,7 @@ pub fn workspace_create(
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
+        plugin_sources: cfg.plugin_sources,
         plugins: cfg.plugins,
         registry,
     })
@@ -84,6 +88,7 @@ pub fn workspace_switch(
         workspace: cfg.workspace,
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
+        plugin_sources: cfg.plugin_sources,
         plugins: cfg.plugins,
         registry,
     })
