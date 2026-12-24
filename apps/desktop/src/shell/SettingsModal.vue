@@ -2,9 +2,13 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   Check,
+  CircleArrowUp,
+  Download,
+  ExternalLink,
   FileCode,
   FolderGit2,
   Keyboard,
+  Loader2,
   Palette,
   Puzzle,
   RefreshCw,
@@ -12,17 +16,21 @@ import {
   Settings,
   X,
 } from "@lucide/vue";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { RUNTIME_KEY } from "../core/runtime";
+import { isTauriRuntime, RELEASES_PAGE_URL } from "../core/updater";
 import {
   APP_THEME_LABELS,
   APP_THEME_META,
   type SettingsSection,
   useShellStore,
 } from "../stores/shell";
+import { useUpdatesStore } from "../stores/updates";
 import AppLogo from "../components/AppLogo.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
+const updates = useUpdatesStore();
 
 const searchQuery = ref("");
 const activePluginSettingsId = ref<string | null>(null);
@@ -69,6 +77,16 @@ const navItems = computed<
     keywords: "keyboard hotkeys command palette ctrl cmd escape",
     badge: null,
   },
+  {
+    id: "updates",
+    label: "Updates",
+    icon: CircleArrowUp,
+    keywords: "update version release upgrade install check download",
+    badge:
+      (updates.state === "available" || updates.state === "installing") && updates.availableUpdate
+        ? "New"
+        : null,
+  },
 ]);
 
 const filteredNavItems = computed(() => {
@@ -99,6 +117,7 @@ watch(
     if (open) {
       searchQuery.value = "";
       activePluginSettingsId.value = null;
+      void updates.loadAppVersion();
     }
   },
 );
@@ -118,6 +137,14 @@ async function togglePluginEnabled(pluginId: string, currentlyDisabled: boolean)
     if (activePluginSettingsId.value === pluginId) {
       activePluginSettingsId.value = null;
     }
+  }
+}
+
+async function openReleasesPage() {
+  if (isTauriRuntime()) {
+    await openUrl(RELEASES_PAGE_URL);
+  } else {
+    window.open(RELEASES_PAGE_URL, "_blank", "noopener,noreferrer");
   }
 }
 
@@ -446,6 +473,91 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   >
                     {{ s.keys }}
                   </kbd>
+                </div>
+              </div>
+            </template>
+
+            <!-- Updates -->
+            <template v-else-if="shell.settingsSection === 'updates'">
+              <div class="space-y-4">
+                <div class="rounded-lg border border-border-subtle bg-surface-base p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <p class="text-xs font-semibold text-text-primary">
+                        All the Things<template v-if="updates.appVersion"> v{{ updates.appVersion }}</template>
+                      </p>
+                      <p v-if="updates.state === 'up-to-date'" class="mt-0.5 text-[11px] text-status-ok">
+                        You're on the latest version.
+                      </p>
+                      <p
+                        v-else-if="updates.state === 'available' && updates.availableUpdate"
+                        class="mt-0.5 text-[11px] text-accent"
+                      >
+                        Version v{{ updates.availableUpdate.version }} is available.
+                      </p>
+                      <p v-else-if="updates.state === 'installing'" class="mt-0.5 text-[11px] text-text-muted">
+                        {{ updates.message }}
+                      </p>
+                      <p v-else-if="updates.state === 'error'" class="mt-0.5 text-[11px] text-status-error">
+                        {{ updates.message }}
+                      </p>
+                      <p v-else class="mt-0.5 text-[11px] text-text-muted">
+                        Check for new desktop releases and install updates automatically.
+                      </p>
+                    </div>
+
+                    <button
+                      v-if="updates.state === 'available'"
+                      type="button"
+                      class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-surface-base transition-opacity hover:opacity-90"
+                      @click="void updates.installUpdate()"
+                    >
+                      <Download class="h-3.5 w-3.5" />
+                      <span>Install &amp; Restart</span>
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
+                      :disabled="updates.state === 'checking' || updates.state === 'installing'"
+                      :aria-busy="updates.state === 'checking' || updates.state === 'installing'"
+                      @click="void updates.checkForUpdates()"
+                    >
+                      <Loader2
+                        v-if="updates.state === 'checking' || updates.state === 'installing'"
+                        class="h-3.5 w-3.5 animate-spin"
+                      />
+                      <RefreshCw v-else class="h-3.5 w-3.5" />
+                      <span>Check for Updates</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  v-if="
+                    (updates.state === 'available' || updates.state === 'installing') &&
+                    updates.availableUpdate
+                  "
+                  class="rounded-lg border border-border-subtle bg-surface-base p-4"
+                >
+                  <div class="mb-2 flex items-center justify-between gap-3">
+                    <p class="text-xs font-semibold text-text-primary">What's new</p>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 text-[11px] text-text-muted transition-colors hover:text-text-primary"
+                      @click="void openReleasesPage()"
+                    >
+                      <span>All releases</span>
+                      <ExternalLink class="h-3 w-3" />
+                    </button>
+                  </div>
+                  <pre
+                    v-if="updates.availableUpdate.body"
+                    class="max-h-60 overflow-y-auto whitespace-pre-wrap font-sans text-xs text-text-muted"
+                  >{{ updates.availableUpdate.body }}</pre>
+                  <p v-else class="text-[11px] text-text-muted">
+                    No release notes available for v{{ updates.availableUpdate.version }}.
+                  </p>
                 </div>
               </div>
             </template>

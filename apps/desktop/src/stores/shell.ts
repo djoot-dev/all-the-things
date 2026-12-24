@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { NotifyOptions, WorkspaceInfo } from "@all-the-things/plugin-sdk";
 
 export type AppTheme = "obsidian" | "phosphor" | "paper" | "cobalt" | "sage";
-export type SettingsSection = "appearance" | "workspace" | "plugins" | "shortcuts";
+export type SettingsSection = "appearance" | "workspace" | "plugins" | "shortcuts" | "updates";
 
 export interface AppThemeMeta {
   id: AppTheme;
