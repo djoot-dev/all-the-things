@@ -280,6 +280,20 @@ impl ConfigStore {
             merge_workspace_config(&mut cfg, local_cfg);
         }
 
+        // Resolve platform overrides and `${...}` variable interpolation across plugin configs.
+        let platform = crate::platform::current_platform();
+        let env_map = load_env_files(&root, &cfg.workspace.env_files);
+        let ctx = InterpolationContext {
+            workspace_root: root.to_string_lossy().to_string(),
+            home: resolve_home_dir(),
+            platform: platform.to_string(),
+            env_files: env_map,
+        };
+        for value in cfg.plugins.values_mut() {
+            let taken = std::mem::take(value);
+            *value = resolve_config_value(taken, &ctx);
+        }
+
         *self.root.lock().unwrap() = Some(root.clone());
         *self.active_file.lock().unwrap() = Some(base_path.to_path_buf());
         *self.config.lock().unwrap() = cfg.clone();
@@ -573,6 +587,156 @@ fn read_yaml_config(path: &Path) -> Result<WorkspaceConfig, String> {
         .map_err(|e| format!("failed to parse '{}': {}", path.display(), e))
 }
 
+struct InterpolationContext {
+    workspace_root: String,
+    home: String,
+    platform: String,
+    env_files: HashMap<String, String>,
+}
+
+fn resolve_home_dir() -> String {
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
+}
+
+/// Parses `.env`-style files listed in `workspace.envFiles` (relative to `root`).
+/// Missing files are ignored so optional `.env.local` entries never fail workspace load.
+fn load_env_files(root: &Path, env_files: &[String]) -> HashMap<String, String> {
+    let mut vars = HashMap::new();
+    for rel in env_files {
+        let path = if Path::new(rel).is_absolute() {
+            PathBuf::from(rel)
+        } else {
+            root.join(rel)
+        };
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let stripped = trimmed.strip_prefix("export ").unwrap_or(trimmed);
+            let Some((k, v)) = stripped.split_once('=') else {
+                continue;
+            };
+            let key = k.trim();
+            if key.is_empty() {
+                continue;
+            }
+            let mut val = v.trim().to_string();
+            if (val.starts_with('"') && val.ends_with('"') && val.len() >= 2)
+                || (val.starts_with('\'') && val.ends_with('\'') && val.len() >= 2)
+            {
+                val = val[1..val.len() - 1].to_string();
+            }
+            vars.insert(key.to_string(), val);
+        }
+    }
+    vars
+}
+
+/// Resolves `$platform` overrides and `${workspaceRoot}`, `${home}`, `${platform}`, and
+/// `${env:VAR}` / `${env:VAR:-default}` expressions recursively in a JSON value.
+fn resolve_config_value(value: Value, ctx: &InterpolationContext) -> Value {
+    match value {
+        Value::String(s) => Value::String(interpolate_string(&s, ctx)),
+        Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(|item| resolve_config_value(item, ctx))
+                .collect(),
+        ),
+        Value::Object(mut map) => {
+            let platform_override = map.remove("$platform").and_then(|plat_val| {
+                let plat_obj = plat_val.as_object()?;
+                let aliases: &[&str] = match ctx.platform.as_str() {
+                    "macos" => &["macos", "darwin"],
+                    "windows" => &["windows", "win32"],
+                    "linux" => &["linux"],
+                    other => &[other],
+                };
+                for key in aliases {
+                    if let Some(found) = plat_obj.get(*key) {
+                        return Some(found.clone());
+                    }
+                }
+                None
+            });
+
+            let base = Value::Object(map);
+            let merged = match platform_override {
+                Some(overlay) => deep_merge_json(base, overlay),
+                None => base,
+            };
+
+            match merged {
+                Value::Object(m) => Value::Object(
+                    m.into_iter()
+                        .map(|(k, v)| (k, resolve_config_value(v, ctx)))
+                        .collect(),
+                ),
+                other => resolve_config_value(other, ctx),
+            }
+        }
+        other => other,
+    }
+}
+
+fn interpolate_string(input: &str, ctx: &InterpolationContext) -> String {
+    if !input.contains("${") {
+        return input.to_string();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(start) = rest.find("${") {
+        out.push_str(&rest[..start]);
+        let after_open = &rest[start + 2..];
+        let Some(end) = after_open.find('}') else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let expr = &after_open[..end];
+        let replacement = match expr {
+            "workspaceRoot" => Some(ctx.workspace_root.clone()),
+            "home" => Some(ctx.home.clone()),
+            "platform" => Some(ctx.platform.clone()),
+            _ if expr.starts_with("env:") => {
+                let env_expr = &expr[4..];
+                let (var_name, default_val) = match env_expr.split_once(":-") {
+                    Some((name, def)) => (name.trim(), Some(def)),
+                    None => (env_expr.trim(), None),
+                };
+                let resolved = ctx
+                    .env_files
+                    .get(var_name)
+                    .cloned()
+                    .or_else(|| std::env::var(var_name).ok())
+                    .filter(|v| !v.is_empty());
+                match (resolved, default_val) {
+                    (Some(v), _) => Some(v),
+                    (None, Some(def)) => Some(def.to_string()),
+                    (None, None) => Some(String::new()),
+                }
+            }
+            _ => None,
+        };
+        match replacement {
+            Some(val) => out.push_str(&val),
+            None => {
+                out.push_str("${");
+                out.push_str(expr);
+                out.push('}');
+            }
+        }
+        rest = &after_open[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -699,5 +863,67 @@ mod tests {
             local_override_path_for(Path::new("/repo/all-the-things.yml")),
             PathBuf::from("/repo/all-the-things.local.yml")
         );
+    }
+
+    #[test]
+    fn interpolates_variables_and_resolves_platform_overrides() {
+        let ctx = InterpolationContext {
+            workspace_root: "/repo/demo".into(),
+            home: "/Users/dev".into(),
+            platform: "windows".into(),
+            env_files: HashMap::from([("API_PORT".into(), "9090".into())]),
+        };
+
+        let raw = json!({
+            "cwd": "${workspaceRoot}/apps/api",
+            "cache": "${home}/.cache/${platform}",
+            "port": "${env:API_PORT:-8080}",
+            "fallback": "${env:MISSING_ATT_VAR_XYZ:-default-val}",
+            "unknown": "${keepMe}",
+            "command": "./dev.sh",
+            "$platform": {
+                "windows": {
+                    "command": "dev.cmd",
+                    "args": ["--win"]
+                },
+                "macos": {
+                    "command": "./dev-mac.sh"
+                }
+            }
+        });
+
+        let resolved = resolve_config_value(raw, &ctx);
+        assert_eq!(resolved["cwd"], "/repo/demo/apps/api");
+        assert_eq!(resolved["cache"], "/Users/dev/.cache/windows");
+        assert_eq!(resolved["port"], "9090");
+        assert_eq!(resolved["fallback"], "default-val");
+        assert_eq!(resolved["unknown"], "${keepMe}");
+        assert_eq!(resolved["command"], "dev.cmd");
+        assert_eq!(resolved["args"][0], "--win");
+        assert!(resolved.get("$platform").is_none());
+    }
+
+    #[test]
+    fn loads_dotenv_files_for_interpolation() {
+        let dir = std::env::temp_dir().join(format!(
+            "att-env-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join(".env"),
+            "# comment\nPORT=4000\nexport HOST=\"127.0.0.1\"\n",
+        )
+        .unwrap();
+        fs::write(dir.join(".env.local"), "PORT='5050'\n").unwrap();
+
+        let vars = load_env_files(&dir, &[".env".into(), ".env.local".into(), ".env.missing".into()]);
+        assert_eq!(vars.get("PORT").map(String::as_str), Some("5050"));
+        assert_eq!(vars.get("HOST").map(String::as_str), Some("127.0.0.1"));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }
