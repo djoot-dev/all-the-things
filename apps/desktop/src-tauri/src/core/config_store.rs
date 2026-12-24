@@ -95,7 +95,12 @@ impl ConfigStore {
         if reg.workspaces.is_empty() {
             let start = PathBuf::from(launch_cwd);
             let default_entry = if let Some(repo_root) = find_workspace_root(&start) {
-                let cfg_path = repo_root.join("all-the-things.yaml");
+                let yaml_path = repo_root.join("all-the-things.yaml");
+                let cfg_path = if yaml_path.is_file() {
+                    yaml_path
+                } else {
+                    repo_root.join("all-the-things.yml")
+                };
                 let cfg = read_yaml_config(&cfg_path).unwrap_or_default();
                 let name = if cfg.workspace.name.is_empty() {
                     "default".to_string()
@@ -238,7 +243,7 @@ impl ConfigStore {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
-        let local_path = root.join("all-the-things.local.yaml");
+        let local_path = find_local_override_path(base_path);
 
         let mut cfg = if base_path.exists() {
             read_yaml_config(base_path)?
@@ -258,20 +263,9 @@ impl ConfigStore {
             cfg.workspace.name = fallback_name.to_string();
         }
 
-        if local_path.exists() && base_path.file_name() == Some(std::ffi::OsStr::new("all-the-things.yaml")) {
-            let local_cfg = read_yaml_config(&local_path)?;
-            if !local_cfg.workspace.name.is_empty() {
-                cfg.workspace.name = local_cfg.workspace.name;
-            }
-            if !local_cfg.enabled_plugins.is_empty() {
-                cfg.enabled_plugins = local_cfg.enabled_plugins;
-            }
-            if !local_cfg.disabled_plugins.is_empty() {
-                cfg.disabled_plugins = local_cfg.disabled_plugins;
-            }
-            for (plugin_id, value) in local_cfg.plugins {
-                cfg.plugins.insert(plugin_id, value);
-            }
+        if let Some(ref lp) = local_path {
+            let local_cfg = read_yaml_config(lp)?;
+            merge_workspace_config(&mut cfg, local_cfg);
         }
 
         *self.root.lock().unwrap() = Some(root.clone());
@@ -371,10 +365,148 @@ fn slugify(input: &str) -> String {
 fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut current = Some(start);
     while let Some(dir) = current {
-        if dir.join("all-the-things.yaml").exists() {
+        if dir.join("all-the-things.yaml").exists() || dir.join("all-the-things.yml").exists() {
             return Some(dir.to_path_buf());
         }
         current = dir.parent();
+    }
+    None
+}
+
+/// Returns the canonical `<stem>.local.<ext>` path alongside `base_path`.
+pub(crate) fn local_override_path_for(base_path: &Path) -> PathBuf {
+    let parent = base_path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = base_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("all-the-things");
+    let ext = base_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("yaml");
+    parent.join(format!("{}.local.{}", stem, ext))
+}
+
+/// Locates an existing local override file (`.local.yaml` or `.local.yml`) for `base_path`.
+fn find_local_override_path(base_path: &Path) -> Option<PathBuf> {
+    let primary = local_override_path_for(base_path);
+    if primary.is_file() {
+        return Some(primary);
+    }
+    let parent = base_path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = base_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("all-the-things");
+    for ext in ["yaml", "yml"] {
+        let candidate = parent.join(format!("{}.local.{}", stem, ext));
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Merges a local override config onto the base workspace config without clobbering
+/// unrelated plugin keys or sibling array items.
+fn merge_workspace_config(base: &mut WorkspaceConfig, local: WorkspaceConfig) {
+    if !local.workspace.name.is_empty() {
+        base.workspace.name = local.workspace.name;
+    }
+    for env_file in local.workspace.env_files {
+        if !base.workspace.env_files.contains(&env_file) {
+            base.workspace.env_files.push(env_file);
+        }
+    }
+    for plugin_id in &local.enabled_plugins {
+        if !base.enabled_plugins.contains(plugin_id) {
+            base.enabled_plugins.push(plugin_id.clone());
+        }
+        base.disabled_plugins.retain(|id| id != plugin_id);
+    }
+    for plugin_id in local.disabled_plugins {
+        if !base.disabled_plugins.contains(&plugin_id) {
+            base.disabled_plugins.push(plugin_id);
+        }
+    }
+    for (plugin_id, overlay) in local.plugins {
+        match base.plugins.remove(&plugin_id) {
+            Some(existing) => {
+                base.plugins
+                    .insert(plugin_id, deep_merge_json(existing, overlay));
+            }
+            None => {
+                base.plugins.insert(plugin_id, overlay);
+            }
+        }
+    }
+}
+
+/// Recursively merges `overlay` onto `base`.
+/// - Objects are merged key-by-key (`null` in overlay removes the key).
+/// - Arrays of keyed objects (sharing a string `id` or `name` field) are merged by key in-place,
+///   appending new entries.
+/// - Other arrays and primitives are replaced by `overlay`.
+fn deep_merge_json(base: Value, overlay: Value) -> Value {
+    match (base, overlay) {
+        (Value::Object(mut base_map), Value::Object(overlay_map)) => {
+            for (k, v) in overlay_map {
+                if v.is_null() {
+                    base_map.remove(&k);
+                } else if let Some(existing) = base_map.remove(&k) {
+                    base_map.insert(k, deep_merge_json(existing, v));
+                } else {
+                    base_map.insert(k, v);
+                }
+            }
+            Value::Object(base_map)
+        }
+        (Value::Array(mut base_arr), Value::Array(overlay_arr)) => {
+            if let Some(key_field) = detect_merge_key(&base_arr, &overlay_arr) {
+                for item in overlay_arr {
+                    let key = item
+                        .as_object()
+                        .and_then(|o| o.get(key_field))
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned);
+                    if let Some(key) = key {
+                        if let Some(pos) = base_arr.iter().position(|existing| {
+                            existing
+                                .as_object()
+                                .and_then(|o| o.get(key_field))
+                                .and_then(|v| v.as_str())
+                                == Some(key.as_str())
+                        }) {
+                            let existing = base_arr[pos].clone();
+                            base_arr[pos] = deep_merge_json(existing, item);
+                            continue;
+                        }
+                    }
+                    base_arr.push(item);
+                }
+                Value::Array(base_arr)
+            } else {
+                Value::Array(overlay_arr)
+            }
+        }
+        (_, overlay) => overlay,
+    }
+}
+
+fn detect_merge_key(base: &[Value], overlay: &[Value]) -> Option<&'static str> {
+    if overlay.is_empty() {
+        return None;
+    }
+    for candidate in ["id", "name"] {
+        let all_have_key = base.iter().chain(overlay.iter()).all(|item| {
+            item.as_object()
+                .and_then(|o| o.get(candidate))
+                .and_then(|v| v.as_str())
+                .is_some()
+        });
+        if all_have_key {
+            return Some(candidate);
+        }
     }
     None
 }
@@ -384,4 +516,98 @@ fn read_yaml_config(path: &Path) -> Result<WorkspaceConfig, String> {
         .map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
     serde_yaml_ng::from_str::<WorkspaceConfig>(&raw)
         .map_err(|e| format!("failed to parse '{}': {}", path.display(), e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn deep_merge_preserves_siblings_and_merges_keyed_arrays() {
+        let base = json!({
+            "groups": [
+                {
+                    "name": "Apps",
+                    "items": [
+                        { "id": "web", "command": "bun", "args": ["run", "dev"], "port": 5173 },
+                        { "id": "api", "command": "cargo", "args": ["run"], "port": 8080 }
+                    ]
+                }
+            ]
+        });
+        let overlay = json!({
+            "groups": [
+                {
+                    "name": "Apps",
+                    "items": [
+                        { "id": "web", "port": 3000, "env": { "DEBUG": "1" } },
+                        { "id": "worker", "command": "bun", "args": ["run", "worker"] }
+                    ]
+                }
+            ]
+        });
+
+        let merged = deep_merge_json(base, overlay);
+        let items = merged["groups"][0]["items"].as_array().unwrap();
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0]["id"], "web");
+        assert_eq!(items[0]["command"], "bun");
+        assert_eq!(items[0]["port"], 3000);
+        assert_eq!(items[0]["env"]["DEBUG"], "1");
+        assert_eq!(items[1]["id"], "api");
+        assert_eq!(items[1]["port"], 8080);
+        assert_eq!(items[2]["id"], "worker");
+    }
+
+    #[test]
+    fn deep_merge_null_removes_key() {
+        let base = json!({ "port": 5173, "command": "bun" });
+        let overlay = json!({ "port": null });
+        let merged = deep_merge_json(base, overlay);
+        assert!(merged.get("port").is_none());
+        assert_eq!(merged["command"], "bun");
+    }
+
+    #[test]
+    fn merge_workspace_config_unions_plugins_and_env_files() {
+        let mut base = WorkspaceConfig {
+            workspace: WorkspaceMeta {
+                name: "team".into(),
+                env_files: vec![".env".into()],
+            },
+            enabled_plugins: vec!["services".into()],
+            disabled_plugins: vec!["docker".into()],
+            plugins: HashMap::from([("services".into(), json!({ "groups": [] }))]),
+        };
+        let local = WorkspaceConfig {
+            workspace: WorkspaceMeta {
+                name: String::new(),
+                env_files: vec![".env.local".into()],
+            },
+            enabled_plugins: vec!["docker".into(), "ports".into()],
+            disabled_plugins: vec!["git".into()],
+            plugins: HashMap::from([("ports".into(), json!({ "pollMs": 2000 }))]),
+        };
+
+        merge_workspace_config(&mut base, local);
+        assert_eq!(base.workspace.name, "team");
+        assert_eq!(base.workspace.env_files, vec![".env", ".env.local"]);
+        assert_eq!(base.enabled_plugins, vec!["services", "docker", "ports"]);
+        assert_eq!(base.disabled_plugins, vec!["git"]);
+        assert!(base.plugins.contains_key("services"));
+        assert_eq!(base.plugins["ports"]["pollMs"], 2000);
+    }
+
+    #[test]
+    fn local_override_path_matches_extension() {
+        assert_eq!(
+            local_override_path_for(Path::new("/repo/all-the-things.yaml")),
+            PathBuf::from("/repo/all-the-things.local.yaml")
+        );
+        assert_eq!(
+            local_override_path_for(Path::new("/repo/all-the-things.yml")),
+            PathBuf::from("/repo/all-the-things.local.yml")
+        );
+    }
 }
