@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { RUNTIME_KEY } from "../core/runtime";
-import { useShellStore } from "../stores/shell";
 import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
-const shell = useShellStore();
 
 const activeCount = computed(
   () => runtime.registry.list().filter((r) => r.status === "active").length,
@@ -33,7 +31,6 @@ const statusWidgets = computed(() =>
       />
     </div>
     <div class="flex items-center gap-3">
-      <span class="capitalize">{{ shell.workspace.platform }}</span>
       <span>v0.1.0</span>
     </div>
   </footer>

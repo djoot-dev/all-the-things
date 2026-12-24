@@ -83,11 +83,13 @@ export interface LoadedWorkspacePayload {
 }
 
 const THEME_STORAGE_KEY = "att:theme";
+const SIDEBAR_STORAGE_KEY = "att:sidebar-expanded";
 
 export const useShellStore = defineStore("shell", () => {
   const stored = localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null;
   const initialTheme: AppTheme = stored && APP_THEMES.includes(stored) ? stored : "sage";
   const theme = ref<AppTheme>(initialTheme);
+  const sidebarExpanded = ref(localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true");
   const commandPaletteOpen = ref(false);
   const addPluginModalOpen = ref(false);
   const settingsOpen = ref(false);
@@ -117,6 +119,11 @@ export const useShellStore = defineStore("shell", () => {
   function cycleTheme() {
     const idx = APP_THEMES.indexOf(theme.value);
     applyTheme(APP_THEMES[(idx + 1) % APP_THEMES.length]);
+  }
+
+  function toggleSidebar() {
+    sidebarExpanded.value = !sidebarExpanded.value;
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarExpanded.value));
   }
 
   function openSettings(section?: SettingsSection) {
@@ -237,6 +244,7 @@ export const useShellStore = defineStore("shell", () => {
 
   return {
     theme,
+    sidebarExpanded,
     commandPaletteOpen,
     addPluginModalOpen,
     settingsOpen,
@@ -250,6 +258,7 @@ export const useShellStore = defineStore("shell", () => {
     pluginsDir,
     applyTheme,
     cycleTheme,
+    toggleSidebar,
     openSettings,
     onThemeChange,
     pushToast,

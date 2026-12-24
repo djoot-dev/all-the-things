@@ -1,0 +1,30 @@
+workspace:
+  name: all-the-things
+
+enabledPlugins:
+  - services
+  - terminals
+  - scripts
+  - ports
+  - git
+
+plugins:
+  services:
+    groups:
+      - name: Apps
+        items:
+          - id: swiper
+            command: bun
+            args: ["run", "dev"]
+            cwd: /Users/daniel/git/swiper
+            port: 5173
+            readyPattern: "Local:"
+
+  scripts:
+    custom:
+      - id: swiper-typecheck
+        name: Swiper Typecheck
+        command: bun
+        args: ["run", "typecheck"]
+        cwd: /Users/daniel/git/swiper
+        description: Run vue-tsc typecheck for Swiper
