@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 import { useHost } from "@all-the-things/plugin-sdk";
+import { CopyButton, EmptyState, PageHeader, ThemedSelect } from "@all-the-things/ui";
 import {
   Boxes,
   ExternalLink,
@@ -9,7 +10,6 @@ import {
   Square,
   RotateCw,
   ScrollText,
-  Copy,
   Trash2,
 } from "@lucide/vue";
 import {
@@ -55,32 +55,29 @@ function statusBadgeClass(status: ServiceStatus): string {
   }
 }
 
-function onProfileChange(item: ManagedServiceItem, event: Event) {
-  const select = event.target as HTMLSelectElement;
-  applyProfile(item, select.value);
+function onProfileChange(item: ManagedServiceItem, profile: string) {
+  applyProfile(item, profile);
   void refreshPorts(item.ports);
 }
 
 const host = useHost();
 
+const totalServices = computed(() =>
+  serviceState.groups.reduce((sum, g) => sum + g.items.length, 0),
+);
+const runningServices = computed(() =>
+  serviceState.groups.reduce(
+    (sum, g) => sum + g.items.filter((i) => i.status === "running").length,
+    0,
+  ),
+);
+
 function openExternal(url: string) {
   void host.ui.openExternal(url);
 }
 
-async function copyLogs(item: ManagedServiceItem) {
-  const text = item.logs.map((line) => line.text).join("\n");
-  try {
-    await navigator.clipboard.writeText(text);
-    host.ui.notify({
-      level: "info",
-      title: `Copied logs for ${item.config.id}`,
-    });
-  } catch {
-    host.ui.notify({
-      level: "error",
-      title: "Could not copy logs to clipboard",
-    });
-  }
+function logText(item: ManagedServiceItem): string {
+  return item.logs.map((line) => line.text).join("\n");
 }
 
 onMounted(() => {
@@ -89,20 +86,27 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-6 p-6">
-    <div class="flex items-center gap-2">
-      <Boxes class="h-5 w-5 text-accent" />
-      <h1 class="text-lg font-semibold text-text-primary">Services</h1>
-    </div>
+  <div class="flex h-full flex-col gap-5 overflow-y-auto p-6">
+    <PageHeader
+      :icon="Boxes"
+      title="Services"
+      :subtitle="
+        totalServices > 0
+          ? `${runningServices} of ${totalServices} running across ${serviceState.groups.length} group${serviceState.groups.length === 1 ? '' : 's'}`
+          : 'Manage local workspace services and logs'
+      "
+    />
 
-    <div
+    <EmptyState
       v-if="serviceState.groups.length === 0"
-      class="rounded-lg border border-dashed border-border-subtle bg-surface-elevated p-6 text-sm text-text-muted"
+      :icon="Boxes"
+      title="No services configured yet"
     >
-      No services configured yet. Add entries under
-      <code class="font-mono">plugins.services.groups</code> in
-      <code class="font-mono">all-the-things.yaml</code>.
-    </div>
+      <template #description>
+        Add entries under <code class="font-mono">plugins.services.groups</code> in
+        <code class="font-mono">all-the-things.yaml</code>.
+      </template>
+    </EmptyState>
 
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div
@@ -164,22 +168,16 @@ onMounted(() => {
               </div>
 
               <div class="flex shrink-0 items-center gap-2">
-                <select
+                <ThemedSelect
                   v-if="item.resolved && item.resolved.availableProfiles.length > 1"
-                  :value="item.resolved.profileName"
+                  :model-value="item.resolved.profileName"
+                  :options="item.resolved.availableProfiles"
                   :disabled="item.status === 'running' || item.status === 'starting'"
                   :aria-label="`Launch profile for ${item.config.id}`"
-                  class="mr-1 rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 text-[11px] text-text-primary focus:outline-none disabled:opacity-50"
-                  @change="onProfileChange(item, $event)"
-                >
-                  <option
-                    v-for="profile in item.resolved.availableProfiles"
-                    :key="profile"
-                    :value="profile"
-                  >
-                    {{ profile }}
-                  </option>
-                </select>
+                  size="sm"
+                  class="mr-1"
+                  @update:model-value="onProfileChange(item, $event)"
+                />
 
                 <button
                   type="button"
@@ -295,15 +293,11 @@ onMounted(() => {
               >
                 <span>Logs ({{ item.logs.length }} lines)</span>
                 <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 hover:bg-surface-hover hover:text-text-primary"
+                  <CopyButton
+                    :text="logText(item)"
                     title="Copy logs"
-                    @click="void copyLogs(item)"
-                  >
-                    <Copy class="h-2.5 w-2.5" />
-                    <span>Copy</span>
-                  </button>
+                    @error="host.ui.notify({ level: 'error', title: 'Could not copy logs to clipboard' })"
+                  />
                   <button
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 hover:bg-surface-hover hover:text-status-error"

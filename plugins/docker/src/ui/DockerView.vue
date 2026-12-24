@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { ConfirmButton, PageHeader } from "@all-the-things/ui";
 import {
   Container,
   ExternalLink,
@@ -46,7 +47,6 @@ import {
 
 const searchQuery = ref("");
 const scope = ref<"all" | "workspace">("all");
-const confirmRemoveId = ref<string | null>(null);
 const outputEl = ref<HTMLPreElement | null>(null);
 
 const hasWorkspaceMatches = computed(
@@ -141,11 +141,6 @@ function stateBadgeClass(state: string): string {
 }
 
 async function handleRemoveClick(container: DockerContainer) {
-  if (confirmRemoveId.value !== container.id) {
-    confirmRemoveId.value = container.id;
-    return;
-  }
-  confirmRemoveId.value = null;
   await runContainerAction(container, "rm");
 }
 
@@ -172,80 +167,76 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-full flex-col bg-surface-base text-text-primary">
-    <!-- Header toolbar -->
-    <div
-      class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-surface-elevated px-4"
-    >
-      <div class="flex min-w-0 items-center gap-2.5">
-        <Container class="h-4 w-4 shrink-0 text-accent" />
-        <h1 class="truncate text-sm font-semibold">Docker</h1>
-        <span
-          v-if="!errorKind"
-          class="rounded-full border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-muted"
-        >
-          {{ runningCount }}/{{ totalCount }} running
-        </span>
-      </div>
+    <div class="shrink-0 px-6 pt-6">
+      <PageHeader :icon="Container" title="Docker">
+        <template v-if="!errorKind" #badge>
+          <span
+            class="rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-muted"
+          >
+            {{ runningCount }}/{{ totalCount }} running
+          </span>
+        </template>
 
-      <div class="flex items-center gap-2">
-        <div
-          v-if="hasWorkspaceMatches"
-          class="flex items-center rounded-md border border-border-subtle bg-surface-base p-0.5 text-xs"
-        >
+        <template #actions>
+          <div
+            v-if="hasWorkspaceMatches"
+            class="flex items-center rounded-md border border-border-subtle bg-surface-elevated p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              :aria-pressed="scope === 'all'"
+              class="rounded px-2 py-1 transition-colors"
+              :class="
+                scope === 'all'
+                  ? 'bg-surface-hover font-medium text-text-primary'
+                  : 'text-text-muted hover:text-text-primary'
+              "
+              @click="scope = 'all'"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              :aria-pressed="scope === 'workspace'"
+              class="rounded px-2 py-1 transition-colors"
+              :class="
+                scope === 'workspace'
+                  ? 'bg-surface-hover font-medium text-text-primary'
+                  : 'text-text-muted hover:text-text-primary'
+              "
+              @click="scope = 'workspace'"
+            >
+              Workspace
+            </button>
+          </div>
+
+          <label class="relative hidden items-center sm:flex">
+            <Search class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-text-muted" />
+            <input
+              v-model="searchQuery"
+              type="text"
+              aria-label="Filter containers"
+              placeholder="Filter containers…"
+              class="h-8 w-44 rounded-md border border-border-subtle bg-surface-elevated pl-8 pr-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+          </label>
+
           <button
             type="button"
-            :aria-pressed="scope === 'all'"
-            class="rounded px-2 py-1 transition-colors"
-            :class="
-              scope === 'all'
-                ? 'bg-surface-hover font-medium text-text-primary'
-                : 'text-text-muted hover:text-text-primary'
-            "
-            @click="scope = 'all'"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
+            :disabled="loading"
+            title="Refresh containers"
+            @click="refreshDocker()"
           >
-            All
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
+            Refresh
           </button>
-          <button
-            type="button"
-            :aria-pressed="scope === 'workspace'"
-            class="rounded px-2 py-1 transition-colors"
-            :class="
-              scope === 'workspace'
-                ? 'bg-surface-hover font-medium text-text-primary'
-                : 'text-text-muted hover:text-text-primary'
-            "
-            @click="scope = 'workspace'"
-          >
-            Workspace
-          </button>
-        </div>
-
-        <label class="relative hidden items-center sm:flex">
-          <Search class="pointer-events-none absolute left-2 h-3.5 w-3.5 text-text-muted" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            aria-label="Filter containers"
-            placeholder="Filter containers…"
-            class="h-8 w-44 rounded-md border border-border-subtle bg-surface-base pl-7 pr-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-          />
-        </label>
-
-        <button
-          type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
-          :disabled="loading"
-          title="Refresh containers"
-          @click="refreshDocker()"
-        >
-          <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
-          Refresh
-        </button>
-      </div>
+        </template>
+      </PageHeader>
     </div>
 
     <!-- Main scrollable body -->
-    <div class="min-h-0 flex-1 overflow-y-auto p-4">
+    <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       <!-- Error / daemon offline state -->
       <div
         v-if="errorKind"
@@ -503,23 +494,18 @@ onBeforeUnmount(() => {
                   Shell
                 </button>
 
-                <button
-                  type="button"
-                  class="inline-flex h-7 items-center justify-center rounded border px-2 text-[11px] font-medium transition-colors disabled:opacity-50"
-                  :class="
-                    confirmRemoveId === container.id
-                      ? 'border-status-error/50 bg-status-error/15 text-status-error'
-                      : 'border-border-subtle bg-surface-base text-text-muted hover:bg-status-error/10 hover:text-status-error'
-                  "
+                <ConfirmButton
+                  size="sm"
+                  confirm-label="Remove?"
                   :disabled="busyContainerIds[container.id]"
-                  :title="confirmRemoveId === container.id ? 'Click again to remove' : 'Remove container'"
-                  :aria-label="confirmRemoveId === container.id ? `Confirm remove ${container.names}` : `Remove ${container.names}`"
-                  @click="handleRemoveClick(container)"
-                  @blur="confirmRemoveId === container.id && (confirmRemoveId = null)"
+                  title="Remove container"
+                  :aria-label="`Remove ${container.names}`"
+                  @confirm="void handleRemoveClick(container)"
                 >
-                  <Trash2 v-if="confirmRemoveId !== container.id" class="h-3.5 w-3.5" aria-hidden="true" />
-                  <span v-else>Confirm</span>
-                </button>
+                  <template #icon>
+                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                  </template>
+                </ConfirmButton>
               </div>
             </li>
           </ul>

@@ -12,7 +12,8 @@
     "typecheck": "tsc --runExternalCode --noEmit"
   },
   "dependencies": {
-    "@all-the-things/plugin-sdk": "workspace:*"
+    "@all-the-things/plugin-sdk": "workspace:*",
+    "@all-the-things/ui": "workspace:*"
   },
   "peerDependencies": {
     "vue": "^3.5.48",

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { CopyButton, PageHeader } from "@all-the-things/ui";
 import {
   ChevronDown,
   ChevronRight,
-  Copy,
   Play,
   RotateCw,
   Search,
@@ -73,35 +73,23 @@ function formatDuration(ms?: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-async function copyLogs(item: ManagedScript): Promise<void> {
-  const text = item.logs.map((l) => l.text).join("\n");
-  try {
-    await navigator.clipboard.writeText(text);
-    host.ui.notify({ level: "info", title: `Copied logs for ${item.script.name}` });
-  } catch {
-    host.ui.notify({ level: "warn", title: "Could not access clipboard" });
-  }
+function logText(item: ManagedScript): string {
+  return item.logs.map((l) => l.text).join("\n");
 }
 </script>
 
 <template>
   <div class="flex h-full flex-col gap-5 overflow-y-auto p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <Play class="h-5 w-5 text-accent" />
-        <div>
-          <h1 class="text-lg font-semibold leading-tight text-text-primary">Scripts</h1>
-          <p class="text-xs text-text-muted">
-            {{ scriptsState.items.length }} discovered · {{ scriptsState.packageManager }}
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
+    <PageHeader
+      :icon="Play"
+      title="Scripts"
+      :subtitle="`${scriptsState.items.length} discovered · ${scriptsState.packageManager}`"
+    >
+      <template #actions>
         <button
           v-if="runningCount > 0"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md border border-status-error/40 bg-surface-elevated px-2.5 py-1.5 text-xs text-status-error transition-colors hover:bg-surface-hover"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-status-error/40 bg-surface-elevated px-2.5 text-xs text-status-error transition-colors hover:bg-surface-hover active:scale-[0.98]"
           @click="stopAllScripts()"
         >
           <Square class="h-3.5 w-3.5" />
@@ -109,14 +97,14 @@ async function copyLogs(item: ManagedScript): Promise<void> {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
           @click="scanScripts()"
         >
           <RotateCw class="h-3.5 w-3.5" :class="scriptsState.loading ? 'animate-spin' : ''" />
           <span>Rescan</span>
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div
       v-if="scriptsState.error"
@@ -281,14 +269,11 @@ async function copyLogs(item: ManagedScript): Promise<void> {
           <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-text-muted">
             <span class="font-mono">{{ item.script.preview }}</span>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 hover:text-text-primary"
-                @click="copyLogs(item)"
-              >
-                <Copy class="h-3 w-3" />
-                <span>Copy</span>
-              </button>
+              <CopyButton
+                :text="logText(item)"
+                title="Copy logs"
+                @error="host.ui.notify({ level: 'warn', title: 'Could not access clipboard' })"
+              />
               <button
                 type="button"
                 class="inline-flex items-center gap-1 hover:text-text-primary"

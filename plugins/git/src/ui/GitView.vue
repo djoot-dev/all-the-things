@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { ConfirmButton, PageHeader, ThemedSelect } from "@all-the-things/ui";
 import {
   Archive,
   ArrowDown,
@@ -31,7 +32,6 @@ import {
 } from "../git";
 
 const commitMessage = ref("");
-const confirmDiscardPath = ref<string | null>(null);
 
 const stagedFiles = computed(() => gitState.status.files.filter((f) => f.staged));
 const unstagedFiles = computed(() =>
@@ -45,19 +45,12 @@ async function handleCommit(): Promise<void> {
   if (ok) commitMessage.value = "";
 }
 
-async function handleBranchChange(event: Event): Promise<void> {
-  const target = event.target as HTMLSelectElement;
-  const branch = target.value;
+async function handleBranchChange(branch: string): Promise<void> {
   if (!branch || branch === gitState.status.branch) return;
   await gitCheckoutBranch(branch);
 }
 
 async function handleDiscard(path: string, untracked: boolean): Promise<void> {
-  if (confirmDiscardPath.value !== path) {
-    confirmDiscardPath.value = path;
-    return;
-  }
-  confirmDiscardPath.value = null;
   await gitDiscardFile(path, untracked);
 }
 
@@ -75,41 +68,32 @@ onMounted(() => {
 
 <template>
   <div class="flex h-full flex-col gap-5 overflow-y-auto p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <GitBranch class="h-5 w-5 text-accent" />
-        <div>
-          <h1 class="text-lg font-semibold leading-tight text-text-primary">Git</h1>
-          <p v-if="gitState.isRepo" class="text-xs text-text-muted">
-            <span class="font-mono">{{ gitState.status.branch || "—" }}</span>
-            <template v-if="gitState.status.upstream">
-              → <span class="font-mono">{{ gitState.status.upstream }}</span>
-            </template>
-            <template v-if="gitState.status.ahead > 0 || gitState.status.behind > 0">
-              · ↑{{ gitState.status.ahead }} ↓{{ gitState.status.behind }}
-            </template>
-          </p>
-        </div>
-      </div>
+    <PageHeader :icon="GitBranch" title="Git">
+      <template v-if="gitState.isRepo" #subtitle>
+        <span class="font-mono">{{ gitState.status.branch || "—" }}</span>
+        <template v-if="gitState.status.upstream">
+          → <span class="font-mono">{{ gitState.status.upstream }}</span>
+        </template>
+        <template v-if="gitState.status.ahead > 0 || gitState.status.behind > 0">
+          · ↑{{ gitState.status.ahead }} ↓{{ gitState.status.behind }}
+        </template>
+      </template>
 
-      <div v-if="gitState.isRepo" class="flex flex-wrap items-center gap-2">
-        <select
+      <template v-if="gitState.isRepo" #actions>
+        <ThemedSelect
           v-if="gitState.branches.length > 0"
-          :value="gitState.status.branch"
+          :model-value="gitState.status.branch"
+          :options="gitState.branches"
           :disabled="gitState.busy"
           aria-label="Switch branch"
-          class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary focus:border-accent focus:outline-none"
-          @change="handleBranchChange"
-        >
-          <option v-for="branch in gitState.branches" :key="branch" :value="branch">
-            {{ branch }}
-          </option>
-        </select>
+          mono
+          @update:model-value="void handleBranchChange($event)"
+        />
 
         <button
           type="button"
           :disabled="gitState.busy"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
           @click="gitFetch()"
         >
           <CloudDownload class="h-3.5 w-3.5" />
@@ -119,7 +103,7 @@ onMounted(() => {
         <button
           type="button"
           :disabled="gitState.busy"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
           @click="gitPull()"
         >
           <ArrowDown class="h-3.5 w-3.5" />
@@ -129,7 +113,7 @@ onMounted(() => {
         <button
           type="button"
           :disabled="gitState.busy || gitState.status.files.length === 0"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover disabled:opacity-50"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
           @click="gitStashPush()"
         >
           <Archive class="h-3.5 w-3.5" />
@@ -139,14 +123,14 @@ onMounted(() => {
         <button
           type="button"
           :disabled="gitState.loading"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
           @click="refreshGit()"
         >
           <RotateCw class="h-3.5 w-3.5" :class="gitState.loading ? 'animate-spin' : ''" />
           <span>Refresh</span>
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div
       v-if="gitState.error"
@@ -276,22 +260,17 @@ onMounted(() => {
                 <span class="truncate font-mono text-text-primary">{{ file.path }}</span>
               </button>
               <div class="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  class="rounded px-1.5 py-1 text-[11px] transition-colors"
-                  :class="
-                    confirmDiscardPath === file.path
-                      ? 'bg-status-error/15 text-status-error'
-                      : 'text-text-muted hover:bg-surface-base hover:text-status-error'
-                  "
-                  :title="confirmDiscardPath === file.path ? 'Click again to discard' : 'Discard changes'"
-                  :aria-label="confirmDiscardPath === file.path ? `Confirm discard ${file.path}` : `Discard changes in ${file.path}`"
-                  @click="handleDiscard(file.path, file.untracked)"
-                  @blur="confirmDiscardPath = null"
+                <ConfirmButton
+                  size="xs"
+                  confirm-label="Discard?"
+                  title="Discard changes"
+                  :aria-label="`Discard changes in ${file.path}`"
+                  @confirm="void handleDiscard(file.path, file.untracked)"
                 >
-                  <template v-if="confirmDiscardPath === file.path">Confirm</template>
-                  <Undo2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                  <template #icon>
+                    <Undo2 class="h-3.5 w-3.5" aria-hidden="true" />
+                  </template>
+                </ConfirmButton>
                 <button
                   type="button"
                   class="rounded p-1 text-text-muted hover:bg-surface-base hover:text-text-primary"

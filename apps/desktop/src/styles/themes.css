@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../../../../plugins";
+@source "../../../../packages/ui";
 
 :root,
 [data-theme="sage"] {

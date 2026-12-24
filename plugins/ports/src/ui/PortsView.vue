@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import { ConfirmButton, PageHeader } from "@all-the-things/ui";
 import {
   ExternalLink,
   Network,
@@ -20,7 +21,6 @@ import {
 
 const host = useHost();
 const query = ref("");
-const confirmKey = ref<string | null>(null);
 const probeInput = ref("");
 const probeResult = ref<string | null>(null);
 
@@ -52,13 +52,8 @@ function rowKey(port: number, pid: number | null, address: string): string {
   return `${port}:${pid ?? "none"}:${address}`;
 }
 
-async function handleKill(key: string, pid: number | null): Promise<void> {
+async function handleKill(pid: number | null): Promise<void> {
   if (pid === null) return;
-  if (confirmKey.value !== key) {
-    confirmKey.value = key;
-    return;
-  }
-  confirmKey.value = null;
   await killPortProcess(pid);
 }
 
@@ -84,24 +79,16 @@ onUnmounted(() => {
 
 <template>
   <div class="flex h-full flex-col gap-5 overflow-y-auto p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <Network class="h-5 w-5 text-accent" />
-        <div>
-          <h1 class="text-lg font-semibold leading-tight text-text-primary">
-            Ports &amp; Processes
-          </h1>
-          <p class="text-xs text-text-muted">
-            {{ portsState.ports.length }} listening TCP port{{ portsState.ports.length === 1 ? "" : "s" }}
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
+    <PageHeader
+      :icon="Network"
+      title="Ports & Processes"
+      :subtitle="`${portsState.ports.length} listening TCP port${portsState.ports.length === 1 ? '' : 's'}`"
+    >
+      <template #actions>
         <button
           type="button"
           :aria-pressed="portsState.autoRefresh"
-          class="rounded-md border px-2.5 py-1.5 text-xs transition-colors"
+          class="h-8 rounded-md border px-2.5 text-xs transition-colors active:scale-[0.98]"
           :class="
             portsState.autoRefresh
               ? 'border-accent/40 bg-accent/15 text-accent'
@@ -113,14 +100,14 @@ onUnmounted(() => {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary transition-colors hover:bg-surface-hover"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
           @click="scanPorts()"
         >
           <RotateCw class="h-3.5 w-3.5" :class="portsState.loading ? 'animate-spin' : ''" />
           <span>Refresh</span>
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div
       v-if="portsState.error"
@@ -212,27 +199,18 @@ onUnmounted(() => {
                   <ExternalLink class="h-3 w-3" />
                   <span>Open</span>
                 </button>
-                <button
+                <ConfirmButton
                   v-if="entry.pid !== null"
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition-colors"
-                  :class="
-                    confirmKey === rowKey(entry.port, entry.pid, entry.address)
-                      ? 'border-status-error bg-status-error/15 text-status-error'
-                      : 'border-border-subtle bg-surface-base text-text-muted hover:border-status-error/40 hover:text-status-error'
-                  "
-                  @click="handleKill(rowKey(entry.port, entry.pid, entry.address), entry.pid)"
-                  @blur="confirmKey = null"
+                  size="xs"
+                  label="Kill"
+                  confirm-label="Confirm Kill"
+                  :title="`Kill process ${entry.pid}`"
+                  @confirm="void handleKill(entry.pid)"
                 >
-                  <Skull class="h-3 w-3" />
-                  <span>
-                    {{
-                      confirmKey === rowKey(entry.port, entry.pid, entry.address)
-                        ? "Confirm Kill"
-                        : "Kill"
-                    }}
-                  </span>
-                </button>
+                  <template #icon>
+                    <Skull class="h-3 w-3" aria-hidden="true" />
+                  </template>
+                </ConfirmButton>
               </div>
             </td>
           </tr>

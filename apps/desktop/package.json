@@ -18,6 +18,7 @@
     "@all-the-things/plugin-sdk": "workspace:*",
     "@all-the-things/plugin-services": "workspace:*",
     "@all-the-things/plugin-terminals": "workspace:*",
+    "@all-the-things/ui": "workspace:*",
     "@lucide/vue": "^1.96.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
