@@ -29,7 +29,7 @@ export interface ServiceItemConfig {
   command?: string;
   args?: string[];
   cwd?: string;
-  port?: number;
+  port?: number | string;
   env?: Record<string, string>;
   launchSettings?: string;
   profile?: string;
@@ -259,6 +259,12 @@ export async function reconcileProcesses(): Promise<void> {
   updateHomeCard();
 }
 
+function parseConfiguredPort(raw: number | string | undefined): number | undefined {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const num = typeof raw === "number" ? raw : Number(String(raw).trim());
+  return Number.isInteger(num) && num > 0 && num <= 65535 ? num : undefined;
+}
+
 export async function loadServices(force = false): Promise<void> {
   if (!hostRef) return;
   if (loaded && !force) {
@@ -275,10 +281,11 @@ export async function loadServices(force = false): Promise<void> {
     const items: ManagedServiceItem[] = [];
     for (const itemCfg of group.items) {
       const prev = previous.get(itemCfg.id);
+      const parsedPort = parseConfiguredPort(itemCfg.port);
       const entry: ManagedServiceItem = {
         config: itemCfg,
         commandDisplay: [itemCfg.command ?? "", ...(itemCfg.args ?? [])].filter(Boolean).join(" "),
-        ports: itemCfg.port ? [itemCfg.port] : [],
+        ports: parsedPort !== undefined ? [parsedPort] : [],
         status: prev?.status ?? "stopped",
         processId: prev?.processId,
         error: prev?.error,
