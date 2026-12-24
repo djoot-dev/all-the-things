@@ -102,6 +102,8 @@ body,
 #app {
   height: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
   font-family: "Inter", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
 }
 

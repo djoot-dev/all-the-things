@@ -9,7 +9,7 @@ import ToastContainer from "./shell/ToastContainer.vue";
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col bg-surface-base text-text-primary">
+  <div class="flex h-full w-full flex-col overflow-hidden bg-surface-base text-text-primary">
     <TitleBar />
     <div class="flex min-h-0 flex-1">
       <Sidebar />
