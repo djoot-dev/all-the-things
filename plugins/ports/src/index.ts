@@ -11,7 +11,7 @@ export default definePlugin({
     capabilities: ["process", "net", "events", "ui", "plugins"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Ports", order: 40 },
+      sidebar: { label: "Ports" },
       statusBar: true,
       commands: [{ id: "refresh", title: "Ports: Refresh Listening Ports" }],
     },

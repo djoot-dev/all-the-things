@@ -16,7 +16,7 @@ export default definePlugin({
     capabilities: ["pty", "ui", "plugins"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Terminals", order: 20 },
+      sidebar: { label: "Terminals" },
       commands: [{ id: "new-shell", title: "Terminals: Open New Shell" }],
     },
   },

@@ -16,7 +16,7 @@ export default definePlugin({
     capabilities: ["process", "fs", "ui", "plugins"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Docker", order: 25 },
+      sidebar: { label: "Docker" },
       commands: [
         { id: "refresh", title: "Docker: Refresh Containers" },
         { id: "compose-up", title: "Docker: Compose Up (-d)" },

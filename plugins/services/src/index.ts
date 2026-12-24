@@ -18,7 +18,7 @@ export default definePlugin({
     capabilities: ["process", "pty", "fs", "net", "events", "ui"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Services", order: 10 },
+      sidebar: { label: "Services" },
       commands: [{ id: "stop-all", title: "Services: Stop All Running Services" }],
     },
   },

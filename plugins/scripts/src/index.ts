@@ -17,7 +17,7 @@ export default definePlugin({
     capabilities: ["process", "fs", "events", "storage", "ui", "plugins"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Scripts", order: 30 },
+      sidebar: { label: "Scripts" },
       commands: [
         { id: "refresh", title: "Scripts: Rescan Workspace" },
         { id: "stop-all", title: "Scripts: Stop All Running Scripts" },

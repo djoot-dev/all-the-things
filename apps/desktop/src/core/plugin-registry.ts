@@ -16,14 +16,21 @@ export interface LoadedPluginRecord {
   statusBar?: Component;
 }
 
+export interface PluginRegistryOptions {
+  /** Returns the host-owned plugin ID order used by list() and sidebarItems(). */
+  getPluginOrder?: () => string[];
+}
+
 export class PluginRegistry {
   readonly records = reactive<Map<string, LoadedPluginRecord>>(new Map());
   private instances = new Map<string, DevHubPlugin>();
   private hosts = new Map<string, ScopedHost>();
   private ctx: HostContext;
+  private getPluginOrder?: () => string[];
 
-  constructor(ctx: HostContext) {
+  constructor(ctx: HostContext, options?: PluginRegistryOptions) {
     this.ctx = ctx;
+    this.getPluginOrder = options?.getPluginOrder;
   }
 
   has(pluginId: string): boolean {
@@ -31,17 +38,19 @@ export class PluginRegistry {
   }
 
   list(): LoadedPluginRecord[] {
-    return Array.from(this.records.values());
+    const items = Array.from(this.records.values());
+    const order = this.getPluginOrder?.();
+    if (!order || order.length === 0) return items;
+    const rank = new Map(order.map((id, idx) => [id, idx]));
+    return items.sort((a, b) => {
+      const ai = rank.get(a.manifest.id) ?? Number.MAX_SAFE_INTEGER;
+      const bi = rank.get(b.manifest.id) ?? Number.MAX_SAFE_INTEGER;
+      return ai - bi;
+    });
   }
 
   sidebarItems(): LoadedPluginRecord[] {
-    return this.list()
-      .filter((r) => r.status !== "disabled" && r.manifest.contributes?.sidebar)
-      .sort(
-        (a, b) =>
-          (a.manifest.contributes?.sidebar?.order ?? 100) -
-          (b.manifest.contributes?.sidebar?.order ?? 100),
-      );
+    return this.list().filter((r) => r.status !== "disabled" && r.manifest.contributes?.sidebar);
   }
 
   async register(plugin: DevHubPlugin, options?: { disabled?: boolean }): Promise<void> {

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CircleArrowUp,
   Download,
   ExternalLink,
   FileCode,
   FolderGit2,
+  GripVertical,
   Keyboard,
   Loader2,
   Palette,
@@ -36,9 +39,55 @@ const searchQuery = ref("");
 const activePluginSettingsId = ref<string | null>(null);
 
 const plugins = computed(() => runtime.registry.list());
+const pluginIds = computed(() => plugins.value.map((p) => p.manifest.id));
 const activePluginCount = computed(
   () => plugins.value.filter((p) => p.status === "active").length,
 );
+
+const draggingPluginId = ref<string | null>(null);
+const dropTargetPluginId = ref<string | null>(null);
+const dropPluginPosition = ref<"before" | "after">("before");
+
+function onPluginDragStart(pluginId: string, event: DragEvent) {
+  draggingPluginId.value = pluginId;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", pluginId);
+  }
+}
+
+function onPluginDragOver(pluginId: string, event: DragEvent) {
+  if (!draggingPluginId.value || draggingPluginId.value === pluginId) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  const target = event.currentTarget as HTMLElement | null;
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  dropTargetPluginId.value = pluginId;
+  dropPluginPosition.value = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
+function onPluginDrop(pluginId: string, event: DragEvent) {
+  event.preventDefault();
+  const sourceId = draggingPluginId.value;
+  if (!sourceId || sourceId === pluginId) {
+    clearPluginDragState();
+    return;
+  }
+  const ids = pluginIds.value;
+  let beforeId: string | null = pluginId;
+  if (dropPluginPosition.value === "after") {
+    const idx = ids.indexOf(pluginId);
+    beforeId = idx >= 0 && idx + 1 < ids.length ? ids[idx + 1] : null;
+  }
+  shell.movePlugin(sourceId, beforeId, ids);
+  clearPluginDragState();
+}
+
+function clearPluginDragState() {
+  draggingPluginId.value = null;
+  dropTargetPluginId.value = null;
+}
 
 const navItems = computed<
   Array<{
@@ -379,38 +428,97 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                 No plugins registered.
               </div>
               <div v-else class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-text-muted">
+                  <span>Drag or use arrows to reorder across the sidebar and Home Hub.</span>
+                  <button
+                    v-if="shell.pluginOrder.length > 0"
+                    type="button"
+                    class="shrink-0 font-medium text-accent hover:underline"
+                    @click="shell.resetPluginOrder()"
+                  >
+                    Reset order
+                  </button>
+                </div>
                 <div
-                  v-for="record in plugins"
+                  v-for="(record, idx) in plugins"
                   :key="record.manifest.id"
-                  class="overflow-hidden rounded-lg border border-border-subtle bg-surface-base"
+                  draggable="true"
+                  class="relative overflow-hidden rounded-lg border border-border-subtle bg-surface-base transition-opacity"
+                  :class="draggingPluginId === record.manifest.id ? 'opacity-40' : ''"
+                  @dragstart="onPluginDragStart(record.manifest.id, $event)"
+                  @dragover="onPluginDragOver(record.manifest.id, $event)"
+                  @drop="onPluginDrop(record.manifest.id, $event)"
+                  @dragend="clearPluginDragState"
                 >
+                  <span
+                    v-if="
+                      dropTargetPluginId === record.manifest.id &&
+                      dropPluginPosition === 'before'
+                    "
+                    class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="
+                      dropTargetPluginId === record.manifest.id &&
+                      dropPluginPosition === 'after'
+                    "
+                    class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-accent"
+                    aria-hidden="true"
+                  />
                   <div class="flex items-center justify-between gap-3 p-3.5">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-text-primary">
-                          {{ record.manifest.name }}
-                        </span>
-                        <span class="font-mono text-[10px] text-text-muted">
-                          v{{ record.manifest.version }}
-                        </span>
-                        <span
-                          class="rounded px-1.5 py-0.5 text-[10px] font-medium capitalize"
-                          :class="
-                            record.status === 'active'
-                              ? 'bg-status-ok/15 text-status-ok'
-                              : record.status === 'error'
-                                ? 'bg-status-error/15 text-status-error'
-                                : 'bg-surface-hover text-text-muted'
-                          "
-                        >
-                          {{ record.status }}
-                        </span>
+                    <div class="flex min-w-0 items-center gap-2.5">
+                      <GripVertical
+                        class="h-4 w-4 shrink-0 cursor-grab text-text-muted/60 active:cursor-grabbing"
+                        aria-hidden="true"
+                      />
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs font-semibold text-text-primary">
+                            {{ record.manifest.name }}
+                          </span>
+                          <span class="font-mono text-[10px] text-text-muted">
+                            v{{ record.manifest.version }}
+                          </span>
+                          <span
+                            class="rounded px-1.5 py-0.5 text-[10px] font-medium capitalize"
+                            :class="
+                              record.status === 'active'
+                                ? 'bg-status-ok/15 text-status-ok'
+                                : record.status === 'error'
+                                  ? 'bg-status-error/15 text-status-error'
+                                  : 'bg-surface-hover text-text-muted'
+                            "
+                          >
+                            {{ record.status }}
+                          </span>
+                        </div>
+                        <p class="mt-0.5 truncate text-[11px] text-text-muted">
+                          {{ record.manifest.description }}
+                        </p>
                       </div>
-                      <p class="mt-0.5 truncate text-[11px] text-text-muted">
-                        {{ record.manifest.description }}
-                      </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-35"
+                        :disabled="idx === 0"
+                        :aria-label="`Move ${record.manifest.name} up`"
+                        title="Move up"
+                        @click="shell.stepPluginOrder(record.manifest.id, -1, pluginIds)"
+                      >
+                        <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-35"
+                        :disabled="idx === plugins.length - 1"
+                        :aria-label="`Move ${record.manifest.name} down`"
+                        title="Move down"
+                        @click="shell.stepPluginOrder(record.manifest.id, 1, pluginIds)"
+                      >
+                        <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                       <button
                         v-if="record.settings && record.status !== 'disabled'"
                         type="button"

@@ -18,7 +18,6 @@ export interface PluginCommandContribution {
 
 export interface PluginSidebarContribution {
   label: string;
-  order?: number;
 }
 
 export interface SidecarManifestConfig {

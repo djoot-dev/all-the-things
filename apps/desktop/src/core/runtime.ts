@@ -46,22 +46,27 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     }
   }
 
-  const registry: PluginRegistry = new PluginRegistry({
-    workspace: shell.workspace,
-    eventBus,
-    commands,
-    actions,
-    isPluginInstalled: (id: string): boolean => registry.has(id),
-    navigate: (pluginId, subPath) => {
-      void router.push(subPath ? `/p/${pluginId}/${subPath}` : `/p/${pluginId}`);
+  const registry: PluginRegistry = new PluginRegistry(
+    {
+      workspace: shell.workspace,
+      eventBus,
+      commands,
+      actions,
+      isPluginInstalled: (id: string): boolean => registry.has(id),
+      navigate: (pluginId, subPath) => {
+        void router.push(subPath ? `/p/${pluginId}/${subPath}` : `/p/${pluginId}`);
+      },
+      notify: (pluginId, opts) => {
+        shell.pushToast(pluginId, opts);
+      },
+      getTheme: () => shell.theme,
+      onThemeChange: (cb) => shell.onThemeChange(cb),
+      setHomeCard: (pluginId, state) => registry.setHomeCard(pluginId, state),
     },
-    notify: (pluginId, opts) => {
-      shell.pushToast(pluginId, opts);
+    {
+      getPluginOrder: () => shell.pluginOrder,
     },
-    getTheme: () => shell.theme,
-    onThemeChange: (cb) => shell.onThemeChange(cb),
-    setHomeCard: (pluginId, state) => registry.setHomeCard(pluginId, state),
-  });
+  );
 
   const externalPlugins = isTauri() ? await loadExternalPlugins(shell.workspace.path) : [];
   const builtInIds = new Set(plugins.map((p) => p.manifest.id));

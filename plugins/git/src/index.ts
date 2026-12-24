@@ -11,7 +11,7 @@ export default definePlugin({
     capabilities: ["process", "fs", "events", "ui"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "Git", order: 50 },
+      sidebar: { label: "Git" },
       statusBar: true,
       commands: [
         { id: "refresh", title: "Git: Refresh Status" },

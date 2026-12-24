@@ -84,6 +84,20 @@ export interface LoadedWorkspacePayload {
 
 const THEME_STORAGE_KEY = "att:theme";
 const SIDEBAR_STORAGE_KEY = "att:sidebar-expanded";
+const PLUGIN_ORDER_STORAGE_KEY = "att:plugin-order";
+
+function loadPluginOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(PLUGIN_ORDER_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export const useShellStore = defineStore("shell", () => {
   const stored = localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null;
@@ -103,6 +117,7 @@ export const useShellStore = defineStore("shell", () => {
   const workspaces = ref<WorkspaceEntry[]>([]);
   const activeWorkspaceId = ref("default");
   const disabledPlugins = ref<string[]>([]);
+  const pluginOrder = ref<string[]>(loadPluginOrder());
   const configDir = ref("");
   const pluginsDir = ref("");
 
@@ -152,6 +167,46 @@ export const useShellStore = defineStore("shell", () => {
     disabledPlugins.value = payload.disabledPlugins ?? [];
     workspaces.value = payload.registry.workspaces;
     activeWorkspaceId.value = payload.registry.active;
+  }
+
+  function setPluginOrder(order: string[]) {
+    pluginOrder.value = [...order];
+    localStorage.setItem(PLUGIN_ORDER_STORAGE_KEY, JSON.stringify(pluginOrder.value));
+  }
+
+  function movePlugin(
+    pluginId: string,
+    beforePluginId: string | null,
+    currentIds: string[],
+  ) {
+    if (pluginId === beforePluginId) return;
+    const next = currentIds.filter((id) => id !== pluginId);
+    if (beforePluginId === null) {
+      next.push(pluginId);
+    } else {
+      const idx = next.indexOf(beforePluginId);
+      if (idx === -1) {
+        next.push(pluginId);
+      } else {
+        next.splice(idx, 0, pluginId);
+      }
+    }
+    setPluginOrder(next);
+  }
+
+  function stepPluginOrder(pluginId: string, delta: -1 | 1, currentIds: string[]) {
+    const idx = currentIds.indexOf(pluginId);
+    if (idx === -1) return;
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= currentIds.length) return;
+    const next = [...currentIds];
+    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+    setPluginOrder(next);
+  }
+
+  function resetPluginOrder() {
+    pluginOrder.value = [];
+    localStorage.removeItem(PLUGIN_ORDER_STORAGE_KEY);
   }
 
   function isPluginDisabled(pluginId: string): boolean {
@@ -254,6 +309,7 @@ export const useShellStore = defineStore("shell", () => {
     workspaces,
     activeWorkspaceId,
     disabledPlugins,
+    pluginOrder,
     configDir,
     pluginsDir,
     applyTheme,
@@ -265,6 +321,10 @@ export const useShellStore = defineStore("shell", () => {
     dismissToast,
     applyLoadedWorkspace,
     isPluginDisabled,
+    setPluginOrder,
+    movePlugin,
+    stepPluginOrder,
+    resetPluginOrder,
     setPluginEnabled,
     openWorkspaceConfig,
     switchWorkspace,

@@ -97,7 +97,7 @@ export default definePlugin({
     capabilities: ["ui"],
     contributes: {
       homeCard: true,
-      sidebar: { label: "${displayName}", order: 100 },
+      sidebar: { label: "${displayName}" },
       commands: [{ id: "hello", title: "${displayName}: Say Hello" }],
     },
   },
