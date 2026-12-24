@@ -1,17 +1,21 @@
 import type { Component } from "vue";
-import { Boxes, Container, Terminal, GitBranch, Network, Play, Puzzle } from "@lucide/vue";
+import { icons, Puzzle } from "@lucide/vue";
 
-const iconMap: Record<string, Component> = {
-  boxes: Boxes,
-  container: Container,
-  terminal: Terminal,
-  "git-branch": GitBranch,
-  network: Network,
-  play: Play,
-  puzzle: Puzzle,
-};
+const iconRegistry = icons as Record<string, Component>;
 
-/** Resolves a plugin manifest icon key to a shell icon component. */
+function toPascalCase(name: string): string {
+  return name
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part[0]!.toUpperCase() + part.slice(1))
+    .join("");
+}
+
+/** Resolves a Lucide icon name (kebab-case or PascalCase) to a component. */
 export function resolvePluginIcon(key?: string): Component {
-  return (key && iconMap[key]) || Puzzle;
+  if (!key) return Puzzle;
+  if (Object.hasOwn(iconRegistry, key)) return iconRegistry[key]!;
+  const pascal = toPascalCase(key);
+  if (Object.hasOwn(iconRegistry, pascal)) return iconRegistry[pascal]!;
+  return Puzzle;
 }

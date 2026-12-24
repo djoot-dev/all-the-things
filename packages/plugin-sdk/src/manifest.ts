@@ -34,7 +34,7 @@ export interface PluginManifest {
   name: string;
   version: string;
   description?: string;
-  /** Icon registry key or path relative to the plugin root. */
+  /** Lucide icon name in kebab-case or PascalCase (e.g. "git-branch", see https://lucide.dev/icons). */
   icon?: string;
   /** Host API namespaces this plugin is permitted to access. */
   capabilities: Capability[];
