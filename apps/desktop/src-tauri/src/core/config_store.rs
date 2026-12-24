@@ -23,6 +23,18 @@ pub struct WorkspaceConfig {
     pub plugins: HashMap<String, Value>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct LocalOverrideConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<WorkspaceMeta>,
+    #[serde(default, rename = "enabledPlugins", skip_serializing_if = "Vec::is_empty")]
+    pub enabled_plugins: Vec<String>,
+    #[serde(default, rename = "disabledPlugins", skip_serializing_if = "Vec::is_empty")]
+    pub disabled_plugins: Vec<String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub plugins: HashMap<String, Value>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkspaceEntry {
     pub id: String,
@@ -264,7 +276,7 @@ impl ConfigStore {
         }
 
         if let Some(ref lp) = local_path {
-            let local_cfg = read_yaml_config(lp)?;
+            let local_cfg = read_local_override_config(lp)?;
             merge_workspace_config(&mut cfg, local_cfg);
         }
 
@@ -308,18 +320,49 @@ impl ConfigStore {
         }
         let updated = cfg.disabled_plugins.clone();
         let active_path = self.active_file.lock().unwrap().clone();
-        let snapshot = cfg.clone();
         drop(cfg);
 
-        if let Some(path) = active_path {
-            let yaml = serde_yaml_ng::to_string(&snapshot)
-                .map_err(|e| format!("failed to serialize workspace config: {}", e))?;
-            if let Some(parent) = path.parent() {
+        // Persist UI enable/disable toggles to the gitignored local override file
+        // so the checked-in `all-the-things.yaml` keeps its formatting and comments.
+        if let Some(base_path) = active_path {
+            let base_disabled = if base_path.is_file() {
+                read_yaml_config(&base_path)
+                    .map(|c| c.disabled_plugins)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+
+            let local_path = find_local_override_path(&base_path)
+                .unwrap_or_else(|| local_override_path_for(&base_path));
+            let mut local_cfg = if local_path.is_file() {
+                read_local_override_config(&local_path)?
+            } else {
+                LocalOverrideConfig::default()
+            };
+
+            if enabled {
+                local_cfg.disabled_plugins.retain(|id| id != plugin_id);
+                if base_disabled.iter().any(|id| id == plugin_id)
+                    && !local_cfg.enabled_plugins.iter().any(|id| id == plugin_id)
+                {
+                    local_cfg.enabled_plugins.push(plugin_id.to_string());
+                }
+            } else {
+                local_cfg.enabled_plugins.retain(|id| id != plugin_id);
+                if !local_cfg.disabled_plugins.iter().any(|id| id == plugin_id) {
+                    local_cfg.disabled_plugins.push(plugin_id.to_string());
+                }
+            }
+
+            let yaml = serde_yaml_ng::to_string(&local_cfg)
+                .map_err(|e| format!("failed to serialize local override config: {}", e))?;
+            if let Some(parent) = local_path.parent() {
                 fs::create_dir_all(parent)
                     .map_err(|e| format!("failed to create '{}': {}", parent.display(), e))?;
             }
-            fs::write(&path, yaml)
-                .map_err(|e| format!("failed to write '{}': {}", path.display(), e))?;
+            fs::write(&local_path, yaml)
+                .map_err(|e| format!("failed to write '{}': {}", local_path.display(), e))?;
         }
 
         Ok(updated)
@@ -409,13 +452,15 @@ fn find_local_override_path(base_path: &Path) -> Option<PathBuf> {
 
 /// Merges a local override config onto the base workspace config without clobbering
 /// unrelated plugin keys or sibling array items.
-fn merge_workspace_config(base: &mut WorkspaceConfig, local: WorkspaceConfig) {
-    if !local.workspace.name.is_empty() {
-        base.workspace.name = local.workspace.name;
-    }
-    for env_file in local.workspace.env_files {
-        if !base.workspace.env_files.contains(&env_file) {
-            base.workspace.env_files.push(env_file);
+fn merge_workspace_config(base: &mut WorkspaceConfig, local: LocalOverrideConfig) {
+    if let Some(ws) = local.workspace {
+        if !ws.name.is_empty() {
+            base.workspace.name = ws.name;
+        }
+        for env_file in ws.env_files {
+            if !base.workspace.env_files.contains(&env_file) {
+                base.workspace.env_files.push(env_file);
+            }
         }
     }
     for plugin_id in &local.enabled_plugins {
@@ -511,6 +556,16 @@ fn detect_merge_key(base: &[Value], overlay: &[Value]) -> Option<&'static str> {
     None
 }
 
+fn read_local_override_config(path: &Path) -> Result<LocalOverrideConfig, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
+    if raw.trim().is_empty() {
+        return Ok(LocalOverrideConfig::default());
+    }
+    serde_yaml_ng::from_str::<LocalOverrideConfig>(&raw)
+        .map_err(|e| format!("failed to parse '{}': {}", path.display(), e))
+}
+
 fn read_yaml_config(path: &Path) -> Result<WorkspaceConfig, String> {
     let raw = fs::read_to_string(path)
         .map_err(|e| format!("failed to read '{}': {}", path.display(), e))?;
@@ -580,11 +635,11 @@ mod tests {
             disabled_plugins: vec!["docker".into()],
             plugins: HashMap::from([("services".into(), json!({ "groups": [] }))]),
         };
-        let local = WorkspaceConfig {
-            workspace: WorkspaceMeta {
+        let local = LocalOverrideConfig {
+            workspace: Some(WorkspaceMeta {
                 name: String::new(),
                 env_files: vec![".env.local".into()],
-            },
+            }),
             enabled_plugins: vec!["docker".into(), "ports".into()],
             disabled_plugins: vec!["git".into()],
             plugins: HashMap::from([("ports".into(), json!({ "pollMs": 2000 }))]),
@@ -597,6 +652,41 @@ mod tests {
         assert_eq!(base.disabled_plugins, vec!["git"]);
         assert!(base.plugins.contains_key("services"));
         assert_eq!(base.plugins["ports"]["pollMs"], 2000);
+    }
+
+    #[test]
+    fn set_plugin_enabled_writes_local_override_and_preserves_base_yaml() {
+        let dir = std::env::temp_dir().join(format!(
+            "att-config-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let base_path = dir.join("all-the-things.yaml");
+        let original = "# Keep this comment!\nworkspace:\n  name: demo\ndisabledPlugins:\n  - docker\n";
+        fs::write(&base_path, original).unwrap();
+
+        let store = ConfigStore::new();
+        store.load_file(&base_path, "demo").unwrap();
+
+        // Disable git locally and re-enable docker locally
+        let disabled = store.set_plugin_enabled("git", false).unwrap();
+        assert!(disabled.contains(&"git".to_string()));
+        let disabled = store.set_plugin_enabled("docker", true).unwrap();
+        assert!(!disabled.contains(&"docker".to_string()));
+
+        // Base YAML is untouched byte-for-byte
+        assert_eq!(fs::read_to_string(&base_path).unwrap(), original);
+
+        // Reloading picks up the local overrides cleanly
+        let (_, reloaded) = store.load_file(&base_path, "demo").unwrap();
+        assert!(reloaded.disabled_plugins.contains(&"git".to_string()));
+        assert!(!reloaded.disabled_plugins.contains(&"docker".to_string()));
+        assert!(reloaded.enabled_plugins.contains(&"docker".to_string()));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

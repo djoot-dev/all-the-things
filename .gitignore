@@ -8,6 +8,7 @@ apps/desktop/src-tauri/target/
 
 # Local overrides & secrets
 all-the-things.local.yaml
+all-the-things.local.yml
 .env.local
 *.local
 
