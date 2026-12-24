@@ -5,7 +5,7 @@ export default definePlugin({
   manifest: {
     id: "ports",
     name: "Ports & Processes",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Inspect listening local TCP ports, open endpoints, and stop stray processes.",
     icon: "network",
     capabilities: ["process", "net", "events", "ui", "plugins"],

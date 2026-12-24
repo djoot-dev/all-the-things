@@ -12,7 +12,7 @@ export default definePlugin({
   manifest: {
     id: "services",
     name: "Services",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Manage grouped long-running processes and startup profiles.",
     icon: "boxes",
     capabilities: ["process", "pty", "fs", "net", "events", "ui"],

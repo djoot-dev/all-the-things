@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, onBeforeUnmount, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { TooltipProvider } from "reka-ui";
 import TitleBar from "./shell/TitleBar.vue";
 import Sidebar from "./shell/Sidebar.vue";
 import StatusBar from "./shell/StatusBar.vue";
@@ -73,19 +74,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col overflow-hidden bg-surface-base text-text-primary">
-    <TitleBar />
-    <div class="flex min-h-0 flex-1">
-      <Sidebar />
-      <main class="min-w-0 flex-1 overflow-auto">
-        <RouterView />
-      </main>
+  <TooltipProvider :delay-duration="260" :skip-delay-duration="150">
+    <div class="flex h-full w-full flex-col overflow-hidden bg-surface-base text-text-primary">
+      <TitleBar />
+      <div class="flex min-h-0 flex-1">
+        <Sidebar />
+        <main class="min-w-0 flex-1 overflow-auto">
+          <RouterView />
+        </main>
+      </div>
+      <StatusBar />
+      <CommandPalette />
+      <AddPluginModal />
+      <PluginTrustModal />
+      <SettingsModal />
+      <ToastContainer />
     </div>
-    <StatusBar />
-    <CommandPalette />
-    <AddPluginModal />
-    <PluginTrustModal />
-    <SettingsModal />
-    <ToastContainer />
-  </div>
+  </TooltipProvider>
 </template>

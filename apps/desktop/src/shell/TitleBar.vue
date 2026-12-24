@@ -19,6 +19,7 @@ import {
   useShellStore,
   type LoadedWorkspacePayload,
 } from "../stores/shell";
+import { Tooltip } from "@all-the-things/ui";
 import AppLogo from "../components/AppLogo.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
@@ -303,33 +304,40 @@ onUnmounted(() => {
     </button>
 
     <div class="flex items-center gap-2">
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
-        title="Open workspace config YAML"
-        @click="void shell.openWorkspaceConfig()"
-      >
-        <FileCode class="h-3.5 w-3.5" />
-        <span>Config</span>
-      </button>
-
-      <div ref="themeMenuRef" class="relative">
+      <Tooltip side="bottom" label="Workspace Config" description="Open all-the-things.yaml in your editor">
         <button
           type="button"
           class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
-          aria-haspopup="menu"
-          :aria-expanded="themeMenuOpen"
-          :title="`Switch theme (current: ${APP_THEME_LABELS[shell.theme]})`"
-          @click="themeMenuOpen = !themeMenuOpen"
+          @click="void shell.openWorkspaceConfig()"
         >
-          <span
-            class="h-2.5 w-2.5 shrink-0 rounded-full border border-border-subtle"
-            :style="{ backgroundColor: APP_THEME_META.find((t) => t.id === shell.theme)?.swatches.accent }"
-            aria-hidden="true"
-          />
-          <Palette class="h-3.5 w-3.5" aria-hidden="true" />
-          <span class="hidden sm:inline">{{ APP_THEME_LABELS[shell.theme] }}</span>
+          <FileCode class="h-3.5 w-3.5" />
+          <span>Config</span>
         </button>
+      </Tooltip>
+
+      <div ref="themeMenuRef" class="relative">
+        <Tooltip
+          side="bottom"
+          label="Switch Theme"
+          :description="`Current: ${APP_THEME_LABELS[shell.theme]}`"
+          :disabled="themeMenuOpen"
+        >
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
+            aria-haspopup="menu"
+            :aria-expanded="themeMenuOpen"
+            @click="themeMenuOpen = !themeMenuOpen"
+          >
+            <span
+              class="h-2.5 w-2.5 shrink-0 rounded-full border border-border-subtle"
+              :style="{ backgroundColor: APP_THEME_META.find((t) => t.id === shell.theme)?.swatches.accent }"
+              aria-hidden="true"
+            />
+            <Palette class="h-3.5 w-3.5" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ APP_THEME_LABELS[shell.theme] }}</span>
+          </button>
+        </Tooltip>
 
         <Transition name="att-popover">
           <div
@@ -370,15 +378,16 @@ onUnmounted(() => {
         </Transition>
       </div>
 
-      <button
-        type="button"
-        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
-        :title="`Settings (${shortcutSettings})`"
-        aria-label="Settings"
-        @click="shell.openSettings()"
-      >
-        <Settings class="h-3.5 w-3.5" />
-      </button>
+      <Tooltip side="bottom" label="Settings" :shortcut="shortcutSettings">
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
+          aria-label="Settings"
+          @click="shell.openSettings()"
+        >
+          <Settings class="h-3.5 w-3.5" />
+        </button>
+      </Tooltip>
     </div>
   </header>
 </template>

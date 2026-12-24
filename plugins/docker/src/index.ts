@@ -10,7 +10,7 @@ export default definePlugin({
   manifest: {
     id: "docker",
     name: "Docker",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "Manage Docker containers, workspace Compose stacks, logs, and container shells.",
     icon: "container",
     capabilities: ["process", "fs", "ui", "plugins"],

@@ -11,7 +11,7 @@
     },
     "apps/desktop": {
       "name": "@all-the-things/desktop",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-docker": "workspace:*",
         "@all-the-things/plugin-git": "workspace:*",
@@ -48,7 +48,7 @@
     },
     "docs": {
       "name": "@all-the-things/docs",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "typedoc": "^0.28.5",
         "typedoc-plugin-markdown": "^4.6.4",
@@ -59,7 +59,7 @@
     },
     "packages/plugin-sdk": {
       "name": "@all-the-things/plugin-sdk",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "vue": "^3.5.13",
       },
@@ -72,7 +72,7 @@
     },
     "packages/ui": {
       "name": "@all-the-things/ui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "@lucide/vue": "^1.96.0",
         "reka-ui": "^2.12.0",
@@ -81,7 +81,7 @@
     },
     "plugins/docker": {
       "name": "@all-the-things/plugin-docker",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/ui": "workspace:*",
@@ -93,7 +93,7 @@
     },
     "plugins/git": {
       "name": "@all-the-things/plugin-git",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/ui": "workspace:*",
@@ -105,7 +105,7 @@
     },
     "plugins/ports": {
       "name": "@all-the-things/plugin-ports",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/ui": "workspace:*",
@@ -117,7 +117,7 @@
     },
     "plugins/scripts": {
       "name": "@all-the-things/plugin-scripts",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/ui": "workspace:*",
@@ -129,7 +129,7 @@
     },
     "plugins/services": {
       "name": "@all-the-things/plugin-services",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
         "@all-the-things/ui": "workspace:*",
@@ -141,7 +141,7 @@
     },
     "plugins/terminals": {
       "name": "@all-the-things/plugin-terminals",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@all-the-things/plugin-sdk": "workspace:*",
       },
