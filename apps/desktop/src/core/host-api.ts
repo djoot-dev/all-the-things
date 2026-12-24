@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   Capability,
+  DeclarativeViewState,
   FsDirEntry,
   HomeCardState,
   HostAPI,
@@ -33,6 +34,7 @@ export interface HostContext {
   getTheme: () => string;
   onThemeChange: (cb: (theme: string) => void) => Unsubscribe;
   setHomeCard: (pluginId: string, state: HomeCardState | null) => void;
+  setDeclarativeView: (pluginId: string, state: DeclarativeViewState | null) => void;
 }
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -472,6 +474,9 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
       },
       setHomeCard(state: HomeCardState | null) {
         ctx.setHomeCard(pluginId, state);
+      },
+      setView(state: DeclarativeViewState | null) {
+        ctx.setDeclarativeView(pluginId, state);
       },
     },
   };

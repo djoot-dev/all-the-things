@@ -4,6 +4,7 @@ import { useRoute, RouterLink } from "vue-router";
 import { AlertTriangle, Power, RotateCw } from "@lucide/vue";
 import { RUNTIME_KEY } from "../core/runtime";
 import { useShellStore } from "../stores/shell";
+import DeclarativePluginView from "./DeclarativePluginView.vue";
 import PluginSlot from "./PluginSlot.vue";
 
 const runtime = inject(RUNTIME_KEY)!;
@@ -71,6 +72,12 @@ async function enablePlugin(id: string) {
     :component="record.view"
     :host="record.host"
     class="h-full w-full"
+  />
+
+  <DeclarativePluginView
+    v-else-if="record.declarativeView"
+    :manifest="record.manifest"
+    :view="record.declarativeView"
   />
 
   <div v-else class="flex h-full items-center justify-center text-sm text-text-muted">

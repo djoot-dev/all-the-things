@@ -63,6 +63,7 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
       getTheme: () => shell.theme,
       onThemeChange: (cb) => shell.onThemeChange(cb),
       setHomeCard: (pluginId, state) => registry.setHomeCard(pluginId, state),
+      setDeclarativeView: (pluginId, state) => registry.setDeclarativeView(pluginId, state),
     },
     {
       getPluginOrder: () => shell.pluginOrder,

@@ -114,6 +114,72 @@ export interface HomeCardState {
   actions?: HomeCardAction[];
 }
 
+export interface DeclarativeViewAction {
+  id: string;
+  label: string;
+  tone?: StatusTone;
+  onClick: () => void | Promise<void>;
+}
+
+export interface DeclarativeKeyValueSection {
+  type: "kv";
+  title?: string;
+  items: Array<{ label: string; value: string; tone?: StatusTone; mono?: boolean }>;
+}
+
+export interface DeclarativeListSection {
+  type: "list";
+  title?: string;
+  emptyText?: string;
+  items: Array<{
+    id: string;
+    title: string;
+    subtitle?: string;
+    badge?: HomeCardBadge;
+    actions?: DeclarativeViewAction[];
+    onClick?: () => void | Promise<void>;
+  }>;
+}
+
+export interface DeclarativeTableSection {
+  type: "table";
+  title?: string;
+  columns: Array<{ key: string; label: string; mono?: boolean }>;
+  rows: Array<Record<string, string | number | boolean | undefined>>;
+  emptyText?: string;
+}
+
+export interface DeclarativeCodeSection {
+  type: "code";
+  title?: string;
+  content: string;
+  maxHeight?: number;
+}
+
+export interface DeclarativeTextSection {
+  type: "text";
+  title?: string;
+  content: string;
+}
+
+export type DeclarativeViewSection =
+  | DeclarativeKeyValueSection
+  | DeclarativeListSection
+  | DeclarativeTableSection
+  | DeclarativeCodeSection
+  | DeclarativeTextSection;
+
+/** Declarative full-page view rendered by the host shell with zero Vue or build step required. */
+export interface DeclarativeViewState {
+  title?: string;
+  subtitle?: string;
+  badge?: HomeCardBadge;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  actions?: DeclarativeViewAction[];
+  sections: DeclarativeViewSection[];
+}
+
 export interface SidecarOptions {
   command: string;
   args?: string[];
@@ -213,6 +279,8 @@ export interface HostAPI {
     onThemeChange(cb: (theme: string) => void): Unsubscribe;
     /** Updates the declarative state shown on this plugin's Home Hub card. */
     setHomeCard(state: HomeCardState | null): void;
+    /** Updates the declarative full-page view for plugins without a custom Vue component. */
+    setView(state: DeclarativeViewState | null): void;
   };
 }
 

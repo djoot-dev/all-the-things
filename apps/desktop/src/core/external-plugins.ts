@@ -1,3 +1,5 @@
+import * as VueRuntime from "vue";
+import * as PluginSdkRuntime from "@all-the-things/plugin-sdk";
 import { invoke } from "@tauri-apps/api/core";
 import type { DevHubPlugin, PluginManifest } from "@all-the-things/plugin-sdk";
 
@@ -7,6 +9,55 @@ export interface DiscoveredPlugin {
   entryPath: string;
   dirPath: string;
   scope: "user" | "workspace";
+}
+
+interface SharedRuntimeBridge {
+  vue: typeof VueRuntime;
+  sdk: typeof PluginSdkRuntime;
+}
+
+const SHARED_SHIM_URLS: Partial<Record<"vue" | "@all-the-things/plugin-sdk", string>> = {};
+
+function ensureSharedRuntimeShims(): Record<"vue" | "@all-the-things/plugin-sdk", string> {
+  const g = globalThis as unknown as { __ATT_RUNTIME__?: SharedRuntimeBridge };
+  if (!g.__ATT_RUNTIME__) {
+    g.__ATT_RUNTIME__ = { vue: VueRuntime, sdk: PluginSdkRuntime };
+  }
+
+  if (!SHARED_SHIM_URLS.vue) {
+    const exports = Object.keys(VueRuntime)
+      .filter((k) => k !== "default" && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k))
+      .map((k) => `export const ${k} = rt.${k};`)
+      .join("\n");
+    const shim = `const rt = globalThis.__ATT_RUNTIME__.vue;\n${exports}\nexport default rt;\n`;
+    SHARED_SHIM_URLS.vue = URL.createObjectURL(new Blob([shim], { type: "text/javascript" }));
+  }
+
+  if (!SHARED_SHIM_URLS["@all-the-things/plugin-sdk"]) {
+    const exports = Object.keys(PluginSdkRuntime)
+      .filter((k) => k !== "default" && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k))
+      .map((k) => `export const ${k} = rt.${k};`)
+      .join("\n");
+    const shim = `const rt = globalThis.__ATT_RUNTIME__.sdk;\n${exports}\nexport default rt;\n`;
+    SHARED_SHIM_URLS["@all-the-things/plugin-sdk"] = URL.createObjectURL(
+      new Blob([shim], { type: "text/javascript" }),
+    );
+  }
+
+  return SHARED_SHIM_URLS as Record<"vue" | "@all-the-things/plugin-sdk", string>;
+}
+
+/**
+ * Rewrites bare `vue` and `@all-the-things/plugin-sdk` ES module specifiers in an external
+ * plugin so it shares the host's live Vue reactivity and SDK instances without bundling them.
+ */
+function rewriteSharedImports(source: string): string {
+  const shims = ensureSharedRuntimeShims();
+  return source.replace(
+    /(\b(?:import|export)\b[\s\S]*?\bfrom\s*)(["'])(vue|@all-the-things\/plugin-sdk)\2/g,
+    (_match, prefix: string, quote: string, spec: "vue" | "@all-the-things/plugin-sdk") =>
+      `${prefix}${quote}${shims[spec]}${quote}`,
+  );
 }
 
 function makeErrorPlugin(discovered: DiscoveredPlugin, err: unknown): DevHubPlugin {
@@ -22,7 +73,8 @@ function makeErrorPlugin(discovered: DiscoveredPlugin, err: unknown): DevHubPlug
 /** Loads a single discovered external plugin, returning an error-isolating wrapper on failure. */
 export async function loadExternalPlugin(entry: DiscoveredPlugin): Promise<DevHubPlugin> {
   try {
-    const code = await invoke<string>("plugins_read_entry", { entryPath: entry.entryPath });
+    const rawCode = await invoke<string>("plugins_read_entry", { entryPath: entry.entryPath });
+    const code = rewriteSharedImports(rawCode);
     const blob = new Blob([code], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);
     try {

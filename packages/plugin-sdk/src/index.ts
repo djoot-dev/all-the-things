@@ -7,6 +7,14 @@ export type {
 } from "./manifest";
 
 export type {
+  DeclarativeCodeSection,
+  DeclarativeKeyValueSection,
+  DeclarativeListSection,
+  DeclarativeTableSection,
+  DeclarativeTextSection,
+  DeclarativeViewAction,
+  DeclarativeViewSection,
+  DeclarativeViewState,
   DevHubPlugin,
   FsDirEntry,
   FsWatchEvent,

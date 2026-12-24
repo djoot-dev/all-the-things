@@ -126,6 +126,7 @@ export function createMockHost(overrides: Partial<HostAPI> = {}): HostAPI {
         return () => themeListeners.delete(cb);
       },
       setHomeCard: noop,
+      setView: noop,
     },
   };
 
