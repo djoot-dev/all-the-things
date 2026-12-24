@@ -51,6 +51,32 @@ async function selectWorkspace(id: string) {
   if (payload) await broadcastWorkspaceConfigs(payload);
 }
 
+async function pickProjectFolder() {
+  createError.value = null;
+  if (!("__TAURI_INTERNALS__" in window)) {
+    createError.value = "Folder picker requires the Tauri desktop app.";
+    return;
+  }
+  try {
+    const selected = await openDialog({
+      multiple: false,
+      directory: true,
+      title: "Select project folder",
+    });
+    if (typeof selected === "string" && selected) {
+      linkedPath.value = selected;
+      if (!newName.value.trim()) {
+        const parts = selected.split(/[\\/]/).filter(Boolean);
+        if (parts.length >= 1) {
+          newName.value = parts[parts.length - 1]!;
+        }
+      }
+    }
+  } catch (err) {
+    createError.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
 async function pickYamlFile() {
   createError.value = null;
   if (!("__TAURI_INTERNALS__" in window)) {
@@ -169,18 +195,31 @@ onUnmounted(() => document.removeEventListener("mousedown", onClickOutside));
                 <input
                   v-model="linkedPath"
                   type="text"
-                  placeholder="Optional linked YAML path"
+                  placeholder="Folder or YAML path (optional)"
                   class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
                 />
                 <button
                   type="button"
                   class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-                  title="Browse for YAML file"
-                  @click="void pickYamlFile()"
+                  title="Select project folder (creates all-the-things.yaml if missing)"
+                  aria-label="Select project folder"
+                  @click="void pickProjectFolder()"
                 >
                   <FolderOpen class="h-3.5 w-3.5" />
                 </button>
+                <button
+                  type="button"
+                  class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface-base text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                  title="Link existing YAML file"
+                  aria-label="Link existing YAML file"
+                  @click="void pickYamlFile()"
+                >
+                  <FileCode class="h-3.5 w-3.5" />
+                </button>
               </div>
+              <p class="text-[10px] text-text-muted">
+                Pick a folder to create <code>all-the-things.yaml</code> if missing, or leave blank.
+              </p>
               <p v-if="createError" class="text-[11px] text-status-error">{{ createError }}</p>
               <div class="flex items-center justify-end gap-1.5">
                 <button

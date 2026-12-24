@@ -170,10 +170,22 @@ impl ConfigStore {
             .filter(|s| !s.is_empty())
         {
             let path = PathBuf::from(linked);
-            if !path.is_file() {
-                return Err(format!("Config file '{}' does not exist.", path.display()));
+            if path.is_dir() {
+                let yaml_path = path.join("all-the-things.yaml");
+                let yml_path = path.join("all-the-things.yml");
+                if yaml_path.is_file() {
+                    yaml_path
+                } else if yml_path.is_file() {
+                    yml_path
+                } else {
+                    write_starter_yaml(&yaml_path, trimmed_name)?;
+                    yaml_path
+                }
+            } else if path.is_file() {
+                path
+            } else {
+                return Err(format!("Path '{}' does not exist.", path.display()));
             }
-            path
         } else {
             let dir = self
                 .app_config_dir
@@ -324,15 +336,19 @@ impl ConfigStore {
     }
 }
 
+fn write_starter_yaml(path: &Path, name: &str) -> Result<(), String> {
+    let content = STARTER_YAML.replace("name: default", &format!("name: {}", name));
+    fs::write(path, content)
+        .map_err(|e| format!("failed to write '{}': {}", path.display(), e))
+}
+
 fn ensure_workspace_yaml(app_config_dir: &Path, id: &str, name: &str) -> Result<PathBuf, String> {
     let dir = app_config_dir.join("workspaces");
     fs::create_dir_all(&dir)
         .map_err(|e| format!("failed to create '{}': {}", dir.display(), e))?;
     let path = dir.join(format!("{}.yaml", id));
     if !path.exists() {
-        let content = STARTER_YAML.replace("name: default", &format!("name: {}", name));
-        fs::write(&path, content)
-            .map_err(|e| format!("failed to write '{}': {}", path.display(), e))?;
+        write_starter_yaml(&path, name)?;
     }
     Ok(path)
 }
