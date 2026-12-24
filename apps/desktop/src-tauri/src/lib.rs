@@ -64,6 +64,7 @@ pub fn run() {
             commands::plugins::plugins_discover,
             commands::plugins::plugins_read_entry,
             commands::plugins::plugins_create,
+            commands::plugins::plugins_start_watch,
             commands::sidecar::sidecar_start,
             commands::sidecar::sidecar_request,
             commands::sidecar::sidecar_notify,

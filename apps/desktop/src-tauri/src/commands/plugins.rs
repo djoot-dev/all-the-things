@@ -3,9 +3,13 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, State};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::AppState;
+
+static WATCH_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DiscoveredPlugin {
@@ -214,6 +218,7 @@ pub fn plugins_create(app: AppHandle, req: CreatePluginRequest) -> Result<Discov
         "capabilities": capabilities,
         "contributes": {
             "homeCard": true,
+            "sidebar": { "label": name },
             "commands": [{ "id": "hello", "title": format!("{}: Say Hello", name) }]
         }
     });
@@ -296,6 +301,35 @@ pub fn plugins_create(app: AppHandle, req: CreatePluginRequest) -> Result<Discov
       ],
     }});
 
+    host.ui.setView({{
+      title: "{name}",
+      subtitle: {summary},
+      badge: {{ label: "Hot Reload", tone: "ok" }},
+      actions: [
+        {{
+          id: "hello",
+          label: "Say Hello",
+          onClick: () => host.ui.notify({{ level: "info", title: "Hello from {name}" }}),
+        }},
+      ],
+      sections: [
+        {{
+          type: "kv",
+          title: "Workspace",
+          items: [
+            {{ label: "Name", value: host.workspace.name }},
+            {{ label: "Path", value: host.workspace.path, mono: true }},
+            {{ label: "Platform", value: host.workspace.platform, mono: true }},
+          ],
+        }},
+        {{
+          type: "text",
+          title: "Editing",
+          content: "Edit index.js or manifest.json in this plugin folder and save to hot-reload automatically.",
+        }},
+      ],
+    }});
+
     host.ui.registerCommand("hello", () => {{
       host.ui.notify({{ level: "info", title: "Hello from {name}" }});
     }});
@@ -357,4 +391,92 @@ rl.on("line", (line) => {
         dir_path: plugin_dir.to_string_lossy().to_string(),
         scope,
     })
+}
+
+fn file_mtime(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).ok().and_then(|m| m.modified().ok())
+}
+
+fn collect_discovered(
+    app: &AppHandle,
+    state: &AppState,
+    workspace_path: &str,
+) -> HashMap<String, DiscoveredPlugin> {
+    let mut found: HashMap<String, DiscoveredPlugin> = HashMap::new();
+    if let Some(user_dir) = user_plugins_dir(app) {
+        scan_dir(&user_dir, "user", &mut found);
+    }
+    let workspace_root = PathBuf::from(workspace_path);
+    let workspace_dir = workspace_root.join(".all-the-things").join("plugins");
+    scan_dir(&workspace_dir, "workspace", &mut found);
+
+    for spec in state.config.plugin_sources() {
+        let src = spec.source.trim();
+        if src.is_empty()
+            || src.starts_with("github:")
+            || src.starts_with("http://")
+            || src.starts_with("https://")
+        {
+            continue;
+        }
+        let candidate = if Path::new(src).is_absolute() {
+            PathBuf::from(src)
+        } else {
+            workspace_root.join(src)
+        };
+        let id_hint = if spec.id.trim().is_empty() {
+            None
+        } else {
+            Some(spec.id.trim())
+        };
+        scan_plugin_dir(&candidate, "workspace", id_hint, &mut found);
+    }
+    found
+}
+
+/// Polls discovered external plugins for `manifest.json` or entry file edits and emits
+/// `plugins:external-changed` so the frontend can hot-reload them without restarting.
+#[tauri::command]
+pub fn plugins_start_watch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_path: String,
+) {
+    let gen = WATCH_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let app_state = state.inner().clone();
+
+    tauri::async_runtime::spawn(async move {
+        let mut last_mtimes: HashMap<String, (Option<SystemTime>, Option<SystemTime>)> =
+            HashMap::new();
+
+        // Seed initial timestamps so we only emit on subsequent saves.
+        for (id, plugin) in collect_discovered(&app, &app_state, &workspace_path) {
+            let manifest_mtime = file_mtime(&PathBuf::from(&plugin.dir_path).join("manifest.json"));
+            let entry_mtime = file_mtime(Path::new(&plugin.entry_path));
+            last_mtimes.insert(id, (manifest_mtime, entry_mtime));
+        }
+
+        loop {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            if WATCH_GENERATION.load(Ordering::SeqCst) != gen {
+                break;
+            }
+
+            let current = collect_discovered(&app, &app_state, &workspace_path);
+            for (id, plugin) in current {
+                let manifest_mtime =
+                    file_mtime(&PathBuf::from(&plugin.dir_path).join("manifest.json"));
+                let entry_mtime = file_mtime(Path::new(&plugin.entry_path));
+                let pair = (manifest_mtime, entry_mtime);
+                let changed = match last_mtimes.get(&id) {
+                    Some(prev) => *prev != pair,
+                    None => true,
+                };
+                if changed {
+                    last_mtimes.insert(id, pair);
+                    let _ = app.emit("plugins:external-changed", &plugin);
+                }
+            }
+        }
+    });
 }

@@ -160,4 +160,28 @@ export class PluginRegistry {
     await this.deactivate(pluginId);
     await this.activate(pluginId);
   }
+
+  /** Replaces an existing plugin definition in-place (used for external plugin hot-reload). */
+  async replace(plugin: DevHubPlugin): Promise<void> {
+    const pluginId = plugin.manifest.id;
+    const existing = this.records.get(pluginId);
+    if (!existing) {
+      await this.register(plugin);
+      return;
+    }
+    const wasDisabled = existing.status === "disabled";
+    await this.deactivate(pluginId);
+    this.instances.set(pluginId, plugin);
+    existing.manifest = plugin.manifest;
+    existing.homeCard = undefined;
+    existing.view = undefined;
+    existing.settings = undefined;
+    existing.statusBar = undefined;
+    existing.error = undefined;
+    if (wasDisabled) {
+      existing.status = "disabled";
+      return;
+    }
+    await this.activate(pluginId);
+  }
 }

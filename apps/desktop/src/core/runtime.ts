@@ -1,11 +1,16 @@
 import type { InjectionKey } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { DevHubPlugin, Platform, WorkspaceInfo } from "@all-the-things/plugin-sdk";
 import { router } from "../router";
 import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
 import { CommandRegistry } from "./command-registry";
 import { EventBus } from "./event-bus";
-import { loadExternalPlugins } from "./external-plugins";
+import {
+  loadExternalPlugin,
+  loadExternalPlugins,
+  type DiscoveredPlugin,
+} from "./external-plugins";
 import { PluginRegistry } from "./plugin-registry";
 import { buildWorkspaceJsonSchema } from "./workspace-schema";
 
@@ -120,6 +125,24 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     title: "Workspace: Generate YAML Schema",
     handler: () => syncWorkspaceSchema(true),
   });
+
+  // Watch external plugin directories for edits and hot-reload in place.
+  if (isTauri()) {
+    void listen<DiscoveredPlugin>("plugins:external-changed", async (event) => {
+      const discovered = event.payload;
+      if (builtInIds.has(discovered.id)) return;
+      const reloaded = await loadExternalPlugin(discovered);
+      await registry.replace(reloaded);
+      shell.pushToast("plugins", {
+        level: "info",
+        title: `Hot-reloaded ${reloaded.manifest.name}`,
+        body: `Updated from ${discovered.dirPath}`,
+      });
+    });
+    void invoke("plugins_start_watch", { workspacePath: shell.workspace.path }).catch((err) => {
+      console.warn("[runtime] failed to start external plugin watcher", err);
+    });
+  }
 
   return { eventBus, commands, registry };
 }

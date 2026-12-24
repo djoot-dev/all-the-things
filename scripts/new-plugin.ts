@@ -1,9 +1,23 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const rawName = process.argv[2]?.trim();
+const args = process.argv.slice(2);
+const isWorkspace = args.includes("--workspace") || args.includes("-w");
+const externalIdx = args.indexOf("--external");
+const externalBase = externalIdx !== -1 ? args[externalIdx + 1] : undefined;
+const positional = args.filter(
+  (a, i) =>
+    a !== "--workspace" &&
+    a !== "-w" &&
+    a !== "--external" &&
+    (externalIdx === -1 || i !== externalIdx + 1),
+);
+
+const rawName = positional[0]?.trim();
 if (!rawName || !/^[a-z][a-z0-9-]*$/.test(rawName)) {
-  console.error("Usage: bun run new-plugin <kebab-case-name>");
+  console.error(
+    "Usage: bun run new-plugin <kebab-case-name> [--workspace | --external <dir>]",
+  );
   process.exit(1);
 }
 
@@ -11,6 +25,103 @@ const displayName = rawName
   .split("-")
   .map((part) => part[0]!.toUpperCase() + part.slice(1))
   .join(" ");
+
+if (isWorkspace || externalBase) {
+  const targetDir = externalBase
+    ? join(process.cwd(), externalBase, rawName)
+    : join(process.cwd(), ".all-the-things", "plugins", rawName);
+
+  if (existsSync(targetDir)) {
+    console.error(`Plugin directory already exists: ${targetDir}`);
+    process.exit(1);
+  }
+
+  mkdirSync(targetDir, { recursive: true });
+
+  writeFileSync(
+    join(targetDir, "manifest.json"),
+    JSON.stringify(
+      {
+        id: rawName,
+        name: displayName,
+        version: "0.1.0",
+        description: `Workspace plugin: ${displayName}`,
+        icon: "puzzle",
+        capabilities: ["ui"],
+        contributes: {
+          homeCard: true,
+          sidebar: { label: displayName },
+          commands: [{ id: "hello", title: `${displayName}: Say Hello` }],
+        },
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+
+  writeFileSync(
+    join(targetDir, "index.js"),
+    `export default {
+  activate(host) {
+    const render = (clicks = 0) => {
+      host.ui.setHomeCard({
+        badge: { label: "Ready", tone: "ok" },
+        summary: "Zero-build external plugin with hot-reload.",
+        actions: [
+          {
+            id: "open",
+            label: "Open",
+            onClick: () => host.ui.navigate("${rawName}"),
+          },
+        ],
+      });
+
+      host.ui.setView({
+        title: "${displayName}",
+        subtitle: \`Workspace: \${host.workspace.name}\`,
+        badge: { label: \`\${clicks} clicks\`, tone: "ok", mono: true },
+        searchable: true,
+        actions: [
+          {
+            id: "increment",
+            label: "Click Me",
+            onClick: () => render(clicks + 1),
+          },
+        ],
+        sections: [
+          {
+            type: "kv",
+            title: "Environment",
+            items: [
+              { label: "Workspace", value: host.workspace.name },
+              { label: "Path", value: host.workspace.path, mono: true },
+              { label: "Platform", value: host.workspace.platform, mono: true },
+            ],
+          },
+          {
+            type: "text",
+            title: "Quick Start",
+            content: "Edit index.js in this folder and save — All the Things will hot-reload your changes automatically.",
+          },
+        ],
+      });
+    };
+
+    render(0);
+
+    host.ui.registerCommand("hello", () => {
+      host.ui.notify({ level: "info", title: "Hello from ${displayName}" });
+    });
+  },
+};
+`,
+  );
+
+  console.log(`Created external plugin at ${targetDir}`);
+  console.log("No rebuild required — save index.js or manifest.json to hot-reload in All the Things.");
+  process.exit(0);
+}
+
 const componentName = `${displayName.replace(/\s+/g, "")}View`;
 const pluginDir = join(process.cwd(), "plugins", rawName);
 
