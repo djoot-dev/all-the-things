@@ -59,6 +59,7 @@ export function createMockHost(overrides: Partial<HostAPI> = {}): HostAPI {
       readText: async () => "",
       writeText: async () => {},
       exists: async () => false,
+      readDir: async () => [],
       watch: () => noop,
     },
     net: {

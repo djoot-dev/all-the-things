@@ -46,6 +46,7 @@ pub fn run() {
             commands::fs::fs_read_text,
             commands::fs::fs_write_text,
             commands::fs::fs_exists,
+            commands::fs::fs_read_dir,
             commands::net::net_is_port_open,
             commands::net::net_find_free_port,
             commands::config::config_load,

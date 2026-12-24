@@ -68,6 +68,13 @@ export interface PtySession {
   kill(): void;
 }
 
+export interface FsDirEntry {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  isFile: boolean;
+}
+
 export interface FsWatchEvent {
   path: string;
   kind: "create" | "modify" | "remove";
@@ -152,6 +159,7 @@ export interface HostAPI {
     readText(path: string): Promise<string>;
     writeText(path: string, content: string): Promise<void>;
     exists(path: string): Promise<boolean>;
+    readDir(path: string): Promise<FsDirEntry[]>;
     watch(path: string, cb: (event: FsWatchEvent) => void): Unsubscribe;
   };
 

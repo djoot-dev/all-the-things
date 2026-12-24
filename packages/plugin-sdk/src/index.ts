@@ -8,6 +8,7 @@ export type {
 
 export type {
   DevHubPlugin,
+  FsDirEntry,
   FsWatchEvent,
   HomeCardAction,
   HomeCardBadge,

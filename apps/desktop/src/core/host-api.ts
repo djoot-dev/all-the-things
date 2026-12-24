@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   Capability,
+  FsDirEntry,
   HomeCardState,
   HostAPI,
   NotifyOptions,
@@ -332,6 +333,11 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         assertCapability(manifest, "fs");
         if (!isTauri()) return false;
         return invoke<boolean>("fs_exists", { path });
+      },
+      async readDir(path: string) {
+        assertCapability(manifest, "fs");
+        if (!isTauri()) throw new Error("Filesystem access requires the Tauri desktop runtime.");
+        return invoke<FsDirEntry[]>("fs_read_dir", { path });
       },
       watch() {
         assertCapability(manifest, "fs");
