@@ -4,7 +4,7 @@ const noop = () => {};
 
 /** Creates an in-memory mock HostAPI suitable for unit-testing plugin logic outside Tauri. */
 export function createMockHost(overrides: Partial<HostAPI> = {}): HostAPI {
-  let theme = "dark";
+  let theme = "sage";
   let storedConfig: unknown = undefined;
   const store = new Map<string, unknown>();
   const secrets = new Map<string, string>();

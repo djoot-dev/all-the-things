@@ -274,7 +274,7 @@ export interface HostAPI {
     notify(opts: NotifyOptions): void;
     openExternal(urlOrPath: string): Promise<void>;
     registerCommand(id: string, handler: () => void | Promise<void>): Unsubscribe;
-    /** Returns the active semantic theme identifier (e.g. "dark", "light"). */
+    /** Returns the active semantic theme identifier (e.g. "sage", "obsidian", "phosphor", "paper", "cobalt"). */
     getTheme(): string;
     onThemeChange(cb: (theme: string) => void): Unsubscribe;
     /** Updates the declarative state shown on this plugin's Home Hub card. */

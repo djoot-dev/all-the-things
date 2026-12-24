@@ -1,0 +1,202 @@
+[
+  {
+    "text": "Interfaces",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "WorkspaceInfo",
+        "link": "/api/interfaces/WorkspaceInfo.md"
+      },
+      {
+        "text": "SpawnOptions",
+        "link": "/api/interfaces/SpawnOptions.md"
+      },
+      {
+        "text": "ProcessInfo",
+        "link": "/api/interfaces/ProcessInfo.md"
+      },
+      {
+        "text": "ProcessHandle",
+        "link": "/api/interfaces/ProcessHandle.md"
+      },
+      {
+        "text": "PtyOptions",
+        "link": "/api/interfaces/PtyOptions.md"
+      },
+      {
+        "text": "PtySessionInfo",
+        "link": "/api/interfaces/PtySessionInfo.md"
+      },
+      {
+        "text": "PtySession",
+        "link": "/api/interfaces/PtySession.md"
+      },
+      {
+        "text": "FsDirEntry",
+        "link": "/api/interfaces/FsDirEntry.md"
+      },
+      {
+        "text": "FsWatchEvent",
+        "link": "/api/interfaces/FsWatchEvent.md"
+      },
+      {
+        "text": "NotifyOptions",
+        "link": "/api/interfaces/NotifyOptions.md"
+      },
+      {
+        "text": "HomeCardBadge",
+        "link": "/api/interfaces/HomeCardBadge.md"
+      },
+      {
+        "text": "HomeCardItem",
+        "link": "/api/interfaces/HomeCardItem.md"
+      },
+      {
+        "text": "HomeCardAction",
+        "link": "/api/interfaces/HomeCardAction.md"
+      },
+      {
+        "text": "HomeCardState",
+        "link": "/api/interfaces/HomeCardState.md"
+      },
+      {
+        "text": "DeclarativeViewAction",
+        "link": "/api/interfaces/DeclarativeViewAction.md"
+      },
+      {
+        "text": "DeclarativeKeyValueSection",
+        "link": "/api/interfaces/DeclarativeKeyValueSection.md"
+      },
+      {
+        "text": "DeclarativeListSection",
+        "link": "/api/interfaces/DeclarativeListSection.md"
+      },
+      {
+        "text": "DeclarativeTableSection",
+        "link": "/api/interfaces/DeclarativeTableSection.md"
+      },
+      {
+        "text": "DeclarativeCodeSection",
+        "link": "/api/interfaces/DeclarativeCodeSection.md"
+      },
+      {
+        "text": "DeclarativeTextSection",
+        "link": "/api/interfaces/DeclarativeTextSection.md"
+      },
+      {
+        "text": "DeclarativeViewState",
+        "link": "/api/interfaces/DeclarativeViewState.md"
+      },
+      {
+        "text": "SidecarOptions",
+        "link": "/api/interfaces/SidecarOptions.md"
+      },
+      {
+        "text": "SidecarHandle",
+        "link": "/api/interfaces/SidecarHandle.md"
+      },
+      {
+        "text": "HostAPI",
+        "link": "/api/interfaces/HostAPI.md"
+      },
+      {
+        "text": "LazyComponent",
+        "link": "/api/interfaces/LazyComponent.md"
+      },
+      {
+        "text": "PluginUIContributions",
+        "link": "/api/interfaces/PluginUIContributions.md"
+      },
+      {
+        "text": "DevHubPlugin",
+        "link": "/api/interfaces/DevHubPlugin.md"
+      },
+      {
+        "text": "PluginCommandContribution",
+        "link": "/api/interfaces/PluginCommandContribution.md"
+      },
+      {
+        "text": "PluginSidebarContribution",
+        "link": "/api/interfaces/PluginSidebarContribution.md"
+      },
+      {
+        "text": "SidecarManifestConfig",
+        "link": "/api/interfaces/SidecarManifestConfig.md"
+      },
+      {
+        "text": "PluginManifest",
+        "link": "/api/interfaces/PluginManifest.md"
+      },
+      {
+        "text": "PluginConfigState",
+        "link": "/api/interfaces/PluginConfigState.md"
+      }
+    ]
+  },
+  {
+    "text": "Type Aliases",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "Unsubscribe",
+        "link": "/api/type-aliases/Unsubscribe.md"
+      },
+      {
+        "text": "Platform",
+        "link": "/api/type-aliases/Platform.md"
+      },
+      {
+        "text": "StatusTone",
+        "link": "/api/type-aliases/StatusTone.md"
+      },
+      {
+        "text": "DeclarativeViewSection",
+        "link": "/api/type-aliases/DeclarativeViewSection.md"
+      },
+      {
+        "text": "Capability",
+        "link": "/api/type-aliases/Capability.md"
+      }
+    ]
+  },
+  {
+    "text": "Variables",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "HOST_KEY",
+        "link": "/api/variables/HOST_KEY.md"
+      }
+    ]
+  },
+  {
+    "text": "Functions",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "definePlugin",
+        "link": "/api/functions/definePlugin.md"
+      },
+      {
+        "text": "createMockHost",
+        "link": "/api/functions/createMockHost.md"
+      },
+      {
+        "text": "stripAnsi",
+        "link": "/api/functions/stripAnsi.md"
+      },
+      {
+        "text": "resolvePath",
+        "link": "/api/functions/resolvePath.md"
+      },
+      {
+        "text": "useHost",
+        "link": "/api/functions/useHost.md"
+      },
+      {
+        "text": "usePluginConfig",
+        "link": "/api/functions/usePluginConfig.md"
+      }
+    ]
+  }
+]

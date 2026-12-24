@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "Declarative workspace-as-code configuration for All the Things. Supports ${workspaceRoot}, ${home}, ${platform}, ${env:VAR:-default}, and $platform overrides.",
+  "properties": {
+    "disabledPlugins": {
+      "description": "Disabled plugin IDs.",
+      "items": {
+        "examples": [
+          "docker",
+          "git",
+          "ports",
+          "scripts",
+          "services",
+          "terminals"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "enabledPlugins": {
+      "description": "Explicitly enabled plugin IDs.",
+      "items": {
+        "examples": [
+          "docker",
+          "git",
+          "ports",
+          "scripts",
+          "services",
+          "terminals"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "pluginSources": {
+      "description": "Declarative external plugin sources (local paths relative to workspace root, github:owner/repo[@ref], or HTTPS URLs).",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Unique plugin ID.",
+            "type": "string"
+          },
+          "source": {
+            "description": "Local directory path, github:owner/repo[@ref], or HTTPS URL.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "plugins": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "description": "Per-plugin configuration sections keyed by plugin ID.",
+      "properties": {
+        "docker": {
+          "additionalProperties": true,
+          "description": "Manage Docker containers, workspace Compose stacks, logs, and container shells.",
+          "properties": {
+            "composeFile": {
+              "description": "Optional relative path to a Docker Compose file in the workspace.",
+              "type": "string"
+            }
+          },
+          "title": "Docker",
+          "type": "object"
+        },
+        "git": {
+          "additionalProperties": true,
+          "description": "Inspect repository status, switch branches, stage changes, and run quick actions.",
+          "title": "Git",
+          "type": "object"
+        },
+        "ports": {
+          "additionalProperties": true,
+          "description": "Inspect listening local TCP ports, open endpoints, and stop stray processes.",
+          "title": "Ports & Processes",
+          "type": "object"
+        },
+        "scripts": {
+          "description": "Discover and run tasks from package.json, Makefile, justfile, or custom config.",
+          "properties": {
+            "custom": {
+              "description": "Custom workspace scripts and commands.",
+              "items": {
+                "properties": {
+                  "$platform": {
+                    "type": "object"
+                  },
+                  "args": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "command"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "title": "Scripts",
+          "type": "object"
+        },
+        "services": {
+          "description": "Manage grouped long-running processes and startup profiles.",
+          "properties": {
+            "groups": {
+              "description": "Named groups of managed local services.",
+              "items": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "$platform": {
+                          "type": "object"
+                        },
+                        "actions": {
+                          "description": "Inline one-off action buttons attached to this service.",
+                          "items": {
+                            "properties": {
+                              "args": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "cwd": {
+                                "type": "string"
+                              },
+                              "env": {
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "type": "object"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "command"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "args": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "command": {
+                          "type": "string"
+                        },
+                        "cwd": {
+                          "type": "string"
+                        },
+                        "env": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "launchSettings": {
+                          "description": "Relative path to a .NET Properties/launchSettings.json file.",
+                          "type": "string"
+                        },
+                        "port": {
+                          "description": "Port number or interpolated ${env:...} port string.",
+                          "type": [
+                            "integer",
+                            "string"
+                          ]
+                        },
+                        "profile": {
+                          "description": "Default launchSettings.json profile name.",
+                          "type": "string"
+                        },
+                        "readyPattern": {
+                          "description": "Regex matched against stdout/stderr to mark the service ready.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "items"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "title": "Services",
+          "type": "object"
+        },
+        "terminals": {
+          "description": "Interactive PTY terminal sessions with theme-synced palettes.",
+          "properties": {
+            "defaultShell": {
+              "description": "Override the default shell binary (e.g. /bin/zsh or pwsh).",
+              "type": "string"
+            }
+          },
+          "title": "Terminals",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "workspace": {
+      "additionalProperties": false,
+      "description": "Workspace metadata and shared environment files.",
+      "properties": {
+        "envFiles": {
+          "description": "Optional .env files loaded in order for ${env:...} interpolation.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Display name for the workspace.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "All the Things Workspace Configuration",
+  "type": "object"
+}

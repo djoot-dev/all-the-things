@@ -6,7 +6,8 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "plugins/*"
+    "plugins/*",
+    "docs"
   ],
   "scripts": {
     "dev": "bun --filter @all-the-things/desktop dev",
@@ -15,7 +16,11 @@
     "tauri:build": "bun --filter @all-the-things/desktop tauri build",
     "build": "bun --filter @all-the-things/desktop build",
     "typecheck": "bun --filter '*' typecheck",
-    "new-plugin": "bun scripts/new-plugin.ts"
+    "new-plugin": "bun scripts/new-plugin.ts",
+    "docs:dev": "bun --filter @all-the-things/docs dev",
+    "docs:build": "bun --filter @all-the-things/docs build",
+    "docs:preview": "bun --filter @all-the-things/docs preview",
+    "docs:api": "bun --filter @all-the-things/docs api"
   },
   "devDependencies": {
     "@vue/content-mapper": "^4.0.0-alpha.17",

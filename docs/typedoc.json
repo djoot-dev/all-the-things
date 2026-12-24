@@ -1,0 +1,21 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["../packages/plugin-sdk/src/index.ts"],
+  "tsconfig": "../packages/plugin-sdk/tsconfig.json",
+  "out": "./api",
+  "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme"],
+  "readme": "none",
+  "docsRoot": ".",
+  "sidebar": {
+    "autoConfiguration": true,
+    "pretty": true
+  },
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "sort": ["source-order"],
+  "useCodeBlocks": true,
+  "expandObjects": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "typeAliasPropertiesFormat": "table"
+}

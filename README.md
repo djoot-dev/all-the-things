@@ -21,15 +21,17 @@ all-the-things/
 │   └── desktop/          # Tauri v2 + Vue 3 host shell & domain-agnostic Rust backend
 ├── packages/
 │   └── plugin-sdk/       # @all-the-things/plugin-sdk (manifest, HostAPI, definePlugin)
-└── plugins/              # First-party plugins using the public SDK
-    ├── services/         # Grouped service runner, launchSettings.json, inline logs & actions
-    ├── terminals/        # Interactive PTY terminal sessions
-    ├── scripts/          # Script/task runner (package.json, Makefile, justfile, custom)
-    ├── ports/            # Listening local TCP ports & process manager
-    └── git/              # Git status, branch switching, staging, diffs, and quick actions
+├── plugins/              # First-party plugins using the public SDK
+│   ├── services/         # Grouped service runner, launchSettings.json, inline logs & actions
+│   ├── terminals/        # Interactive PTY terminal sessions
+│   ├── scripts/          # Script/task runner (package.json, Makefile, justfile, custom)
+│   ├── ports/            # Listening local TCP ports & process manager
+│   ├── git/              # Git status, branch switching, staging, diffs, and quick actions
+│   └── docker/           # Docker containers, Compose stacks, logs & container shells
+└── docs/                 # VitePress documentation site + auto-generated SDK API reference
 ```
 
-See [AGENTS.md](./AGENTS.md) for architectural rules and conventions, and [docs/building-plugins.md](./docs/building-plugins.md) to create your first plugin (`bun run new-plugin <name>`).
+See [AGENTS.md](./AGENTS.md) for architectural rules and conventions, and [docs/](./docs/) (run `bun run docs:dev`) for the full User Guide, Plugin SDK guides, and auto-generated API reference (`bun run new-plugin <name>` to scaffold a plugin).
 
 ## Getting Started
 
@@ -37,8 +39,10 @@ Prerequisites: **Bun**, **Node.js**, and **Rust** (plus platform prerequisites f
 
 ```bash
 bun install
-bun run tauri dev    # Run the desktop app
+bun run tauri:dev    # Run the desktop app
 bun run dev          # Frontend-only shell preview
+bun run docs:dev     # Run the VitePress documentation site locally
+bun run docs:build   # Regenerate SDK API reference and build docs
 bun run typecheck    # Typecheck all workspaces (TypeScript 7 + @vue/content-mapper)
 bun run build        # Typecheck and build the desktop frontend
 ```
