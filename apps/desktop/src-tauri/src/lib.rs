@@ -59,6 +59,7 @@ pub fn run() {
             commands::config::config_set_plugin,
             commands::config::config_set_plugin_enabled,
             commands::config::config_open_file,
+            commands::config::config_write_schema,
             commands::config::get_platform_info,
             commands::plugins::plugins_discover,
             commands::plugins::plugins_read_entry,

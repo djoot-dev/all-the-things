@@ -19,6 +19,15 @@ export default definePlugin({
       sidebar: { label: "Terminals" },
       commands: [{ id: "new-shell", title: "Terminals: Open New Shell" }],
     },
+    configSchema: {
+      type: "object",
+      properties: {
+        defaultShell: {
+          type: "string",
+          description: "Override the default shell binary (e.g. /bin/zsh or pwsh).",
+        },
+      },
+    },
   },
 
   activate(host) {

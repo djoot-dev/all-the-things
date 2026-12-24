@@ -122,6 +122,26 @@ pub fn config_open_file(app: AppHandle, state: State<'_, AppState>) -> Result<St
 }
 
 #[tauri::command]
+pub fn config_write_schema(state: State<'_, AppState>, schema: Value) -> Result<String, String> {
+    let base_path = state
+        .config
+        .config_path()
+        .ok_or_else(|| "no workspace is currently loaded".to_string())?;
+    let root = base_path
+        .parent()
+        .ok_or_else(|| "workspace config has no parent directory".to_string())?;
+    let schema_dir = root.join(".all-the-things");
+    std::fs::create_dir_all(&schema_dir)
+        .map_err(|e| format!("failed to create '{}': {}", schema_dir.display(), e))?;
+    let schema_path = schema_dir.join("schema.json");
+    let json = serde_json::to_string_pretty(&schema)
+        .map_err(|e| format!("failed to serialize workspace schema: {}", e))?;
+    std::fs::write(&schema_path, format!("{}\n", json))
+        .map_err(|e| format!("failed to write '{}': {}", schema_path.display(), e))?;
+    Ok(schema_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub fn get_platform_info(app: AppHandle) -> PlatformInfo {
     let cwd = std::env::current_dir()
         .map(|p| p.to_string_lossy().to_string())

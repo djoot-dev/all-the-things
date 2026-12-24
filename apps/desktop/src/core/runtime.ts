@@ -7,6 +7,7 @@ import { CommandRegistry } from "./command-registry";
 import { EventBus } from "./event-bus";
 import { loadExternalPlugins } from "./external-plugins";
 import { PluginRegistry } from "./plugin-registry";
+import { buildWorkspaceJsonSchema } from "./workspace-schema";
 
 export interface AppRuntime {
   eventBus: EventBus;
@@ -81,6 +82,32 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
       registry.register(plugin, { disabled: disabledSet.has(plugin.manifest.id) }),
     ),
   );
+
+  const syncWorkspaceSchema = async (notify = false) => {
+    if (!isTauri()) return;
+    try {
+      const schema = buildWorkspaceJsonSchema(mergedPlugins.map((p) => p.manifest));
+      const writtenPath = await invoke<string>("config_write_schema", { schema });
+      if (notify) {
+        shell.pushToast("workspace", {
+          level: "info",
+          title: "Generated workspace YAML schema",
+          body: `${writtenPath} (add '# yaml-language-server: $schema=./.all-the-things/schema.json' to your YAML)`,
+        });
+      }
+    } catch (err) {
+      console.warn("[runtime] failed to write workspace schema", err);
+    }
+  };
+
+  void syncWorkspaceSchema(false);
+
+  commands.register({
+    id: "workspace:generate-schema",
+    pluginId: "workspace",
+    title: "Workspace: Generate YAML Schema",
+    handler: () => syncWorkspaceSchema(true),
+  });
 
   return { eventBus, commands, registry };
 }

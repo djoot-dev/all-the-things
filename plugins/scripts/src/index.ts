@@ -23,6 +23,29 @@ export default definePlugin({
         { id: "stop-all", title: "Scripts: Stop All Running Scripts" },
       ],
     },
+    configSchema: {
+      type: "object",
+      properties: {
+        custom: {
+          type: "array",
+          description: "Custom workspace scripts and commands.",
+          items: {
+            type: "object",
+            required: ["id", "command"],
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+              description: { type: "string" },
+              command: { type: "string" },
+              args: { type: "array", items: { type: "string" } },
+              cwd: { type: "string" },
+              env: { type: "object", additionalProperties: { type: "string" } },
+              $platform: { type: "object" },
+            },
+          },
+        },
+      },
+    },
   },
 
   activate(host) {

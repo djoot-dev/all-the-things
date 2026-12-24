@@ -21,6 +21,42 @@ export default definePlugin({
       sidebar: { label: "Services" },
       commands: [{ id: "stop-all", title: "Services: Stop All Running Services" }],
     },
+    configSchema: {
+      type: "object",
+      properties: {
+        groups: {
+          type: "array",
+          description: "Named groups of managed local services.",
+          items: {
+            type: "object",
+            required: ["name", "items"],
+            properties: {
+              name: { type: "string" },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["id", "command"],
+                  properties: {
+                    id: { type: "string" },
+                    name: { type: "string" },
+                    command: { type: "string" },
+                    args: { type: "array", items: { type: "string" } },
+                    cwd: { type: "string" },
+                    env: { type: "object", additionalProperties: { type: "string" } },
+                    port: { type: "number" },
+                    readyPattern: { type: "string" },
+                    url: { type: "string" },
+                    autoStart: { type: "boolean" },
+                    $platform: { type: "object" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 
   activate(host) {
