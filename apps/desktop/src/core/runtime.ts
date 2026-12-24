@@ -7,11 +7,12 @@ import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
 import { CommandRegistry } from "./command-registry";
 import { EventBus } from "./event-bus";
 import {
+  discoverExternalPlugins,
   loadExternalPlugin,
-  loadExternalPlugins,
   type DiscoveredPlugin,
 } from "./external-plugins";
 import { PluginRegistry } from "./plugin-registry";
+import { isExternalPluginTrusted, trustExternalPlugin } from "./plugin-trust";
 import { buildWorkspaceJsonSchema } from "./workspace-schema";
 
 export interface AppRuntime {
@@ -75,19 +76,53 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     },
   );
 
-  const externalPlugins = isTauri() ? await loadExternalPlugins(shell.workspace.path) : [];
   const builtInIds = new Set(plugins.map((p) => p.manifest.id));
-  const mergedPlugins = [
-    ...plugins,
-    ...externalPlugins.filter((p) => !builtInIds.has(p.manifest.id)),
-  ];
+  const discoveredExternal = isTauri()
+    ? (await discoverExternalPlugins(shell.workspace.path)).filter((d) => !builtInIds.has(d.id))
+    : [];
 
   const disabledSet = new Set(shell.disabledPlugins);
+  const loadedExternalPlugins: DevHubPlugin[] = [];
+
+  for (const discovered of discoveredExternal) {
+    const isDisabled = disabledSet.has(discovered.id);
+    if (!isDisabled && !isExternalPluginTrusted(discovered)) {
+      const placeholder: DevHubPlugin = {
+        manifest: discovered.manifest,
+        activate() {},
+      };
+      loadedExternalPlugins.push(placeholder);
+      await registry.register(placeholder, { disabled: true });
+      shell.pendingTrustPlugins.push({
+        discovered,
+        onApprove: async () => {
+          trustExternalPlugin(discovered);
+          const loaded = await loadExternalPlugin(discovered);
+          await registry.replace(loaded);
+          await registry.activate(discovered.id);
+        },
+        onDecline: () => {
+          shell.pushToast("plugins", {
+            level: "info",
+            title: `Kept "${discovered.manifest.name}" disabled`,
+            body: "You can inspect its files before enabling it.",
+          });
+        },
+      });
+    } else {
+      const loaded = await loadExternalPlugin(discovered);
+      loadedExternalPlugins.push(loaded);
+      await registry.register(loaded, { disabled: isDisabled });
+    }
+  }
+
   await Promise.all(
-    mergedPlugins.map((plugin) =>
+    plugins.map((plugin) =>
       registry.register(plugin, { disabled: disabledSet.has(plugin.manifest.id) }),
     ),
   );
+
+  const mergedPlugins = [...plugins, ...loadedExternalPlugins];
 
   // Track declared remote/missing pluginSources so the UI can prompt to install them.
   const loadedIds = new Set(mergedPlugins.map((p) => p.manifest.id));

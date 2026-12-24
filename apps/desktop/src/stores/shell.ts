@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { NotifyOptions, WorkspaceInfo } from "@all-the-things/plugin-sdk";
+import type { DiscoveredPlugin } from "../core/external-plugins";
 
 export type AppTheme = "obsidian" | "phosphor" | "paper" | "cobalt" | "sage";
 export type SettingsSection = "appearance" | "workspace" | "plugins" | "shortcuts" | "updates";
@@ -78,6 +79,12 @@ export interface PluginSourceSpec {
   source: string;
 }
 
+export interface PendingTrustPlugin {
+  discovered: DiscoveredPlugin;
+  onApprove: () => Promise<void>;
+  onDecline: () => void;
+}
+
 export interface LoadedWorkspacePayload {
   path: string;
   workspace: { name: string };
@@ -125,6 +132,7 @@ export const useShellStore = defineStore("shell", () => {
   const disabledPlugins = ref<string[]>([]);
   const pluginSources = ref<PluginSourceSpec[]>([]);
   const missingPluginSources = ref<PluginSourceSpec[]>([]);
+  const pendingTrustPlugins = ref<PendingTrustPlugin[]>([]);
   const pluginOrder = ref<string[]>(loadPluginOrder());
   const configDir = ref("");
   const pluginsDir = ref("");
@@ -320,6 +328,7 @@ export const useShellStore = defineStore("shell", () => {
     disabledPlugins,
     pluginSources,
     missingPluginSources,
+    pendingTrustPlugins,
     pluginOrder,
     configDir,
     pluginsDir,

@@ -5,6 +5,7 @@ import Sidebar from "./shell/Sidebar.vue";
 import StatusBar from "./shell/StatusBar.vue";
 import CommandPalette from "./shell/CommandPalette.vue";
 import AddPluginModal from "./shell/AddPluginModal.vue";
+import PluginTrustModal from "./shell/PluginTrustModal.vue";
 import SettingsModal from "./shell/SettingsModal.vue";
 import ToastContainer from "./shell/ToastContainer.vue";
 import { BACKGROUND_UPDATE_CHECK_MS, useUpdatesStore } from "./stores/updates";
@@ -37,6 +38,7 @@ onBeforeUnmount(() => {
     <StatusBar />
     <CommandPalette />
     <AddPluginModal />
+    <PluginTrustModal />
     <SettingsModal />
     <ToastContainer />
   </div>

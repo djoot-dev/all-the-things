@@ -4,7 +4,13 @@ Every feature in **All the Things** is a plugin conforming to `@all-the-things/p
 
 ## Quick Start
 
-Scaffold a new plugin:
+Scaffold a new zero-build workspace plugin (hot-reloads automatically on save):
+
+```bash
+bun run new-plugin my-tool --workspace
+```
+
+Or scaffold an in-repo built-in plugin:
 
 ```bash
 bun run new-plugin my-tool
@@ -12,9 +18,11 @@ bun run new-plugin my-tool
 
 Then register it in `apps/desktop/package.json` and `apps/desktop/src/main.ts`, and run `bun install`.
 
-## Three Levels of Complexity
+## Four Levels of Complexity
 
-### 1. Headless / Declarative Card (no Vue needed)
+### 1. Headless / Declarative Card & Full View (no Vue or build step needed)
+
+Use `host.ui.setHomeCard(...)` for a Home Hub card and `host.ui.setView(...)` for a full themed page with key-value grids, searchable lists, tables, code/log blocks, and text sections.
 
 ```ts
 import { definePlugin } from "@all-the-things/plugin-sdk";

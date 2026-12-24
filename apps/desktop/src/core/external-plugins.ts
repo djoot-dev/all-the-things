@@ -108,16 +108,21 @@ export async function loadExternalPlugin(entry: DiscoveredPlugin): Promise<DevHu
 }
 
 /**
- * Discovers external plugins from disk and converts them into `DevHubPlugin` entries.
+ * Discovers external plugins from disk and returns their metadata without executing them yet.
  */
-export async function loadExternalPlugins(workspacePath: string): Promise<DevHubPlugin[]> {
-  let discovered: DiscoveredPlugin[] = [];
+export async function discoverExternalPlugins(workspacePath: string): Promise<DiscoveredPlugin[]> {
   try {
-    discovered = await invoke<DiscoveredPlugin[]>("plugins_discover", { workspacePath });
+    return await invoke<DiscoveredPlugin[]>("plugins_discover", { workspacePath });
   } catch (err) {
     console.warn("[external-plugins] discovery failed", err);
     return [];
   }
+}
 
+/**
+ * Discovers external plugins from disk and converts them into `DevHubPlugin` entries.
+ */
+export async function loadExternalPlugins(workspacePath: string): Promise<DevHubPlugin[]> {
+  const discovered = await discoverExternalPlugins(workspacePath);
   return Promise.all(discovered.map((entry) => loadExternalPlugin(entry)));
 }

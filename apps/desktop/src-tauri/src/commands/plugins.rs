@@ -393,6 +393,170 @@ rl.on("line", (line) => {
     })
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct InstallPluginRequest {
+    pub source: String,
+    pub scope: String,
+    #[serde(rename = "workspacePath")]
+    pub workspace_path: String,
+    #[serde(default)]
+    pub overwrite: bool,
+}
+
+/// Parses `github:owner/repo[@ref]` or an HTTPS/SSH git URL into `(clone_url, optional_ref)`.
+fn parse_plugin_git_source(raw: &str) -> Result<(String, Option<String>), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Plugin source cannot be empty.".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("github:") {
+        let (repo_part, git_ref) = match rest.split_once('@') {
+            Some((r, tag)) if !tag.trim().is_empty() => (r.trim(), Some(tag.trim().to_string())),
+            _ => (rest.trim(), None),
+        };
+        let parts: Vec<&str> = repo_part.split('/').filter(|p| !p.is_empty()).collect();
+        if parts.len() != 2 {
+            return Err("GitHub source must be formatted as github:owner/repo[@ref].".to_string());
+        }
+        return Ok((
+            format!("https://github.com/{}/{}.git", parts[0], parts[1]),
+            git_ref,
+        ));
+    }
+    if trimmed.starts_with("https://") || trimmed.starts_with("http://") || trimmed.starts_with("git@") {
+        let (url_part, git_ref) = match trimmed.split_once('#') {
+            Some((u, tag)) if !tag.trim().is_empty() => (u.trim(), Some(tag.trim().to_string())),
+            _ => (trimmed, None),
+        };
+        return Ok((url_part.to_string(), git_ref));
+    }
+    Err("Unsupported plugin source. Use github:owner/repo[@ref] or a git URL.".to_string())
+}
+
+/// Installs an external plugin from a `github:owner/repo[@ref]` or git URL into the user
+/// or workspace plugins directory using `git clone --depth 1`.
+#[tauri::command]
+pub async fn plugins_install_from_source(
+    app: AppHandle,
+    req: InstallPluginRequest,
+) -> Result<DiscoveredPlugin, String> {
+    let (clone_url, git_ref) = parse_plugin_git_source(&req.source)?;
+
+    let (base_dir, scope): (PathBuf, &'static str) = match req.scope.as_str() {
+        "workspace" => (
+            PathBuf::from(&req.workspace_path)
+                .join(".all-the-things")
+                .join("plugins"),
+            "workspace",
+        ),
+        _ => (
+            user_plugins_dir(&app)
+                .ok_or_else(|| "could not resolve OS app data directory".to_string())?,
+            "user",
+        ),
+    };
+
+    let tmp_dir = std::env::temp_dir().join(format!("att-plugin-install-{}", uuid::Uuid::new_v4()));
+    let mut cmd = tokio::process::Command::new("git");
+    cmd.arg("clone").arg("--depth").arg("1");
+    if let Some(ref r) = git_ref {
+        cmd.arg("--branch").arg(r);
+    }
+    cmd.arg(&clone_url).arg(&tmp_dir);
+
+    let output = cmd
+        .output()
+        .await
+        .map_err(|e| format!("failed to run git clone: {}", e))?;
+    if !output.status.success() {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!("git clone failed with status {}", output.status)
+        } else {
+            stderr
+        });
+    }
+
+    let manifest_path = tmp_dir.join("manifest.json");
+    let manifest_raw = fs::read_to_string(&manifest_path).map_err(|_| {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        "Repository does not contain a top-level manifest.json.".to_string()
+    })?;
+    let manifest: Value = serde_json::from_str(&manifest_raw).map_err(|e| {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        format!("Invalid manifest.json: {}", e)
+    })?;
+    let id = manifest
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| is_valid_plugin_id(s))
+        .map(String::from)
+        .ok_or_else(|| {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            "manifest.json must declare a valid kebab-case \"id\".".to_string()
+        })?;
+
+    let entry_file = manifest
+        .get("entry")
+        .and_then(Value::as_str)
+        .unwrap_or("index.js");
+    if !tmp_dir.join(entry_file).is_file() {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        return Err(format!(
+            "Plugin entry file '{}' not found in repository.",
+            entry_file
+        ));
+    }
+
+    let _ = fs::remove_dir_all(tmp_dir.join(".git"));
+    fs::create_dir_all(&base_dir)
+        .map_err(|e| format!("failed to create '{}': {}", base_dir.display(), e))?;
+    let dest_dir = base_dir.join(&id);
+    if dest_dir.exists() {
+        if req.overwrite {
+            fs::remove_dir_all(&dest_dir)
+                .map_err(|e| format!("failed to replace '{}': {}", dest_dir.display(), e))?;
+        } else {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            return Err(format!("Plugin '{}' is already installed at '{}'.", id, dest_dir.display()));
+        }
+    }
+
+    if fs::rename(&tmp_dir, &dest_dir).is_err() {
+        copy_dir_recursive(&tmp_dir, &dest_dir).map_err(|e| {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            format!("failed to copy plugin into '{}': {}", dest_dir.display(), e)
+        })?;
+        let _ = fs::remove_dir_all(&tmp_dir);
+    }
+
+    let entry_path = dest_dir.join(entry_file);
+    Ok(DiscoveredPlugin {
+        id,
+        manifest,
+        entry_path: entry_path.to_string_lossy().to_string(),
+        dir_path: dest_dir.to_string_lossy().to_string(),
+        scope,
+    })
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let target = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
 fn file_mtime(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).ok().and_then(|m| m.modified().ok())
 }
@@ -479,4 +643,29 @@ pub fn plugins_start_watch(
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_github_and_url_plugin_sources() {
+        assert_eq!(
+            parse_plugin_git_source("github:acme/att-plugin-redis").unwrap(),
+            ("https://github.com/acme/att-plugin-redis.git".into(), None)
+        );
+        assert_eq!(
+            parse_plugin_git_source("github:acme/att-plugin-redis@v1.2.0").unwrap(),
+            (
+                "https://github.com/acme/att-plugin-redis.git".into(),
+                Some("v1.2.0".into())
+            )
+        );
+        assert_eq!(
+            parse_plugin_git_source("https://example.com/plugin.git#main").unwrap(),
+            ("https://example.com/plugin.git".into(), Some("main".into()))
+        );
+        assert!(parse_plugin_git_source("github:invalid").is_err());
+    }
 }

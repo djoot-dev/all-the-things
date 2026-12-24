@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { X, Puzzle } from "@lucide/vue";
+import { X, Puzzle, Download } from "@lucide/vue";
 import type { Capability } from "@all-the-things/plugin-sdk";
 import { RUNTIME_KEY } from "../core/runtime";
 import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
+import { isExternalPluginTrusted, trustExternalPlugin } from "../core/plugin-trust";
 import { useShellStore } from "../stores/shell";
 
 const ALL_CAPABILITIES: Capability[] = [
@@ -23,10 +24,12 @@ const ALL_CAPABILITIES: Capability[] = [
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
 
+const mode = ref<"create" | "install">("create");
 const name = ref("");
 const id = ref("");
 const idTouched = ref(false);
 const description = ref("");
+const sourceUrl = ref("");
 const scope = ref<"workspace" | "user">("user");
 const capabilities = ref<Capability[]>(["ui"]);
 const includeSidecar = ref(false);
@@ -64,16 +67,22 @@ const idConflict = computed(() => {
   return Boolean(trimmed && runtime.registry.has(trimmed));
 });
 
-const canSubmit = computed(
-  () => Boolean(name.value.trim() && id.value.trim() && !idConflict.value && !submitting.value),
-);
+const canSubmit = computed(() => {
+  if (submitting.value) return false;
+  if (mode.value === "install") {
+    return Boolean(sourceUrl.value.trim());
+  }
+  return Boolean(name.value.trim() && id.value.trim() && !idConflict.value);
+});
 
 function close() {
   shell.addPluginModalOpen = false;
+  mode.value = "create";
   name.value = "";
   id.value = "";
   idTouched.value = false;
   description.value = "";
+  sourceUrl.value = "";
   scope.value = "user";
   capabilities.value = ["ui"];
   includeSidecar.value = false;
@@ -89,7 +98,70 @@ function toggleCapability(cap: Capability) {
   }
 }
 
+async function installFromSource(rawSource?: string) {
+  error.value = null;
+  const src = (rawSource ?? sourceUrl.value).trim();
+  if (!src) {
+    error.value = "Please enter a github:owner/repo[@ref] or git URL.";
+    return;
+  }
+  if (!("__TAURI_INTERNALS__" in window)) {
+    error.value = "Installing plugins requires the Tauri desktop runtime.";
+    return;
+  }
+
+  submitting.value = true;
+  try {
+    const installed = await invoke<DiscoveredPlugin>("plugins_install_from_source", {
+      req: {
+        source: src,
+        scope: scope.value,
+        workspacePath: shell.workspace.path,
+        overwrite: false,
+      },
+    });
+    shell.missingPluginSources = shell.missingPluginSources.filter((s) => s.id !== installed.id);
+
+    if (!isExternalPluginTrusted(installed)) {
+      await runtime.registry.register({ manifest: installed.manifest, activate() {} }, { disabled: true });
+      shell.pendingTrustPlugins.push({
+        discovered: installed,
+        onApprove: async () => {
+          trustExternalPlugin(installed);
+          const loaded = await loadExternalPlugin(installed);
+          await runtime.registry.replace(loaded);
+          await runtime.registry.activate(installed.id);
+        },
+        onDecline: () => {
+          shell.pushToast("shell", {
+            level: "info",
+            title: `Installed "${installed.manifest.name}" (disabled)`,
+            body: installed.dirPath,
+          });
+        },
+      });
+    } else {
+      const plugin = await loadExternalPlugin(installed);
+      await runtime.registry.register(plugin);
+      shell.pushToast("shell", {
+        level: "info",
+        title: `Installed plugin "${installed.manifest.name}"`,
+        body: installed.dirPath,
+      });
+    }
+    close();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    submitting.value = false;
+  }
+}
+
 async function submit() {
+  if (mode.value === "install") {
+    await installFromSource();
+    return;
+  }
   error.value = null;
   if (!name.value.trim() || !id.value.trim()) {
     error.value = "Please enter a plugin name and ID.";
@@ -117,6 +189,7 @@ async function submit() {
         includeSidecar: includeSidecar.value,
       },
     });
+    trustExternalPlugin(created);
     const plugin = await loadExternalPlugin(created);
     await runtime.registry.register(plugin);
     shell.pushToast("shell", {
@@ -159,18 +232,88 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 font-semibold text-text-primary">
             <Puzzle class="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>New Plugin</span>
+            <span>Add Plugin</span>
           </div>
           <button
             type="button"
             class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary"
-            aria-label="Close new plugin modal"
+            aria-label="Close add plugin modal"
             @click="close"
           >
             <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
+        <div class="grid grid-cols-2 gap-1 rounded-lg border border-border-subtle bg-surface-base p-1 text-xs">
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 font-medium transition-colors"
+            :class="
+              mode === 'create'
+                ? 'bg-surface-elevated text-text-primary shadow-sm'
+                : 'text-text-muted hover:text-text-primary'
+            "
+            @click="mode = 'create'; error = null"
+          >
+            Create New
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors"
+            :class="
+              mode === 'install'
+                ? 'bg-surface-elevated text-text-primary shadow-sm'
+                : 'text-text-muted hover:text-text-primary'
+            "
+            @click="mode = 'install'; error = null"
+          >
+            <Download class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Install from GitHub / URL</span>
+          </button>
+        </div>
+
+        <template v-if="mode === 'install'">
+          <label class="flex flex-col gap-1 text-xs">
+            <span class="text-text-muted">Repository or Git URL</span>
+            <input
+              v-model="sourceUrl"
+              autofocus
+              type="text"
+              placeholder="github:owner/att-plugin-example@v1.0.0"
+              class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 font-mono text-xs text-text-primary focus:border-accent focus:outline-none"
+            />
+            <span class="text-[11px] text-text-muted">
+              Accepts <code class="font-mono">github:owner/repo[@ref]</code> or any HTTPS/SSH git URL with a top-level <code class="font-mono">manifest.json</code>.
+            </span>
+          </label>
+
+          <div
+            v-if="shell.missingPluginSources.length > 0"
+            class="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-base p-3 text-xs"
+          >
+            <span class="font-medium text-text-muted">Declared in all-the-things.yaml</span>
+            <div
+              v-for="spec in shell.missingPluginSources"
+              :key="spec.id"
+              class="flex items-center justify-between gap-2"
+            >
+              <div class="min-w-0">
+                <div class="truncate font-medium text-text-primary">{{ spec.id }}</div>
+                <div class="truncate font-mono text-[11px] text-text-muted">{{ spec.source }}</div>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] text-text-primary hover:bg-surface-hover"
+                :disabled="submitting"
+                @click="void installFromSource(spec.source)"
+              >
+                Install
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label class="flex flex-col gap-1 text-xs">
             <span class="text-text-muted">Name</span>
@@ -212,6 +355,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
             class="rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-sm text-text-primary focus:border-accent focus:outline-none"
           />
         </label>
+        </template>
 
         <div class="flex flex-col gap-1.5 text-xs">
           <span class="text-text-muted">Location</span>
@@ -248,6 +392,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           <code class="truncate font-mono text-[11px] text-text-muted">{{ targetPreview }}</code>
         </div>
 
+        <template v-if="mode === 'create'">
         <div class="flex flex-col gap-1.5 text-xs">
           <span class="text-text-muted">Capabilities</span>
           <div class="flex flex-wrap gap-1.5">
@@ -274,6 +419,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           <input v-model="includeSidecar" type="checkbox" class="accent-accent" />
           <span>Include starter JSON-RPC stdio sidecar (<code class="font-mono">sidecar.mjs</code>)</span>
         </label>
+        </template>
 
         <p v-if="error" role="alert" class="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-xs text-status-error">
           {{ error }}
@@ -292,7 +438,15 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
             class="rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             :disabled="!canSubmit"
           >
-            {{ submitting ? "Creating..." : "Create Plugin" }}
+            {{
+              submitting
+                ? mode === "install"
+                  ? "Installing..."
+                  : "Creating..."
+                : mode === "install"
+                  ? "Install Plugin"
+                  : "Create Plugin"
+            }}
           </button>
         </div>
       </form>
