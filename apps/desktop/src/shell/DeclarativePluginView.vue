@@ -6,7 +6,7 @@ import type {
   DeclarativeViewState,
   PluginManifest,
   StatusTone,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 
 const props = defineProps<{
   manifest: PluginManifest;

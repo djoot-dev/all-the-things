@@ -1,4 +1,4 @@
-import type { Unsubscribe } from "@all-the-things/plugin-sdk";
+import type { Unsubscribe } from "@djoot-dev/all-the-things-sdk";
 
 export interface RegisteredCommand {
   id: string;

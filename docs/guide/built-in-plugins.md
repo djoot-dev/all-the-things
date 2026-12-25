@@ -1,6 +1,6 @@
 # Built-in Plugins
 
-All first-party features ship as plugins using `@all-the-things/plugin-sdk`. Enable or configure them in `all-the-things.yaml`.
+All first-party features ship as plugins using `@djoot-dev/all-the-things-sdk`. Enable or configure them in `all-the-things.yaml`.
 
 ## Services (`services`)
 

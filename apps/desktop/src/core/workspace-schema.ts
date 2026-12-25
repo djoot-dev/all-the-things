@@ -1,4 +1,4 @@
-import type { PluginManifest } from "@all-the-things/plugin-sdk";
+import type { PluginManifest } from "@djoot-dev/all-the-things-sdk";
 
 /**
  * Builds a merged JSON Schema for `all-the-things.yaml` combining the core workspace

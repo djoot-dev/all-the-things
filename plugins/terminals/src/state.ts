@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import type { HostAPI, PtySession, Unsubscribe } from "@all-the-things/plugin-sdk";
+import type { HostAPI, PtySession, Unsubscribe } from "@djoot-dev/all-the-things-sdk";
 
 export interface TerminalTab {
   id: string;

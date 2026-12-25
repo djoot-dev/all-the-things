@@ -26,7 +26,7 @@ cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings
 Before opening a PR, check that your changes follow the project rules in `AGENTS.md`:
 
 - Keep `apps/desktop/src/` and `apps/desktop/src-tauri/` **domain-agnostic**—new dev-tool integrations belong in plugins, not the core.
-- Plugins may only import `@all-the-things/plugin-sdk` and standard UI/utility dependencies—never host internals or other plugins.
+- Plugins may only import `@djoot-dev/all-the-things-sdk` and standard UI/utility dependencies—never host internals or other plugins.
 - Use semantic CSS tokens (`bg-surface-base`, `text-text-primary`, etc.) rather than hardcoded colors so all five themes stay consistent.
 - When changing exported types or functions in `packages/plugin-sdk/src/`, update their TSDoc comments and run `bun run docs:api` to refresh the generated API reference.
 

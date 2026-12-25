@@ -10,7 +10,7 @@ import {
   RotateCw,
   SlidersHorizontal,
 } from "@lucide/vue";
-import type { StatusTone } from "@all-the-things/plugin-sdk";
+import type { StatusTone } from "@djoot-dev/all-the-things-sdk";
 import { RUNTIME_KEY } from "../core/runtime";
 import { resolvePluginIcon } from "../core/icons";
 import { useShellStore } from "../stores/shell";

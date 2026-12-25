@@ -22,7 +22,7 @@ Every plugin declares an explicit allowlist of [`Capability`](/api/type-aliases/
 Spawn managed child processes with recursive process-tree cleanup on `kill()`, plugin reload, or app exit:
 
 ```ts
-import { resolvePath, stripAnsi } from "@all-the-things/plugin-sdk";
+import { resolvePath, stripAnsi } from "@djoot-dev/all-the-things-sdk";
 
 const proc = await host.process.spawn({
   command: "bun",

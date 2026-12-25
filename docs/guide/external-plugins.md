@@ -24,7 +24,7 @@ Every external plugin folder needs two files:
 - `manifest.json` — standard `PluginManifest` metadata (plus an optional `entry` field; defaults to `index.js`)
 - `index.js` — an ES module exporting `{ activate(host), deactivate?(), ui? }`
 
-External plugins can import `vue` and `@all-the-things/plugin-sdk` directly—the host rewrites those bare specifiers at load time to share the host's live Vue reactivity and SDK runtime with zero bundling required.
+External plugins can import `vue` and `@djoot-dev/all-the-things-sdk` directly—the host rewrites those bare specifiers at load time to share the host's live Vue reactivity and SDK runtime with zero bundling required.
 
 ## Trust & Privileged Capabilities
 

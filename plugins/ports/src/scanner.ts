@@ -1,5 +1,5 @@
 import { reactive } from "vue";
-import type { HostAPI } from "@all-the-things/plugin-sdk";
+import type { HostAPI } from "@djoot-dev/all-the-things-sdk";
 import {
   parseLsofOutput,
   parseSsOutput,

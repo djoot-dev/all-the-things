@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 import { activeTabId, terminalTabs } from "../state";
 
 const host = useHost();

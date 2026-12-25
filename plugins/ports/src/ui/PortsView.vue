@@ -8,7 +8,7 @@ import {
   Search,
   Skull,
 } from "@lucide/vue";
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 import {
   killPortProcess,
   portsState,

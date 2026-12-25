@@ -1,4 +1,4 @@
-import { definePlugin } from "@all-the-things/plugin-sdk";
+import { definePlugin } from "@djoot-dev/all-the-things-sdk";
 import { scanPorts, setPortsHost, stopAutoRefresh } from "./scanner";
 
 export default definePlugin({

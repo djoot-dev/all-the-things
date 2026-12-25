@@ -11,7 +11,7 @@ import {
   Star,
   Trash2,
 } from "@lucide/vue";
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 import {
   clearScriptLogs,
   runScript,

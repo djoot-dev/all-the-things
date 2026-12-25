@@ -1,4 +1,4 @@
-import { definePlugin } from "@all-the-things/plugin-sdk";
+import { definePlugin } from "@djoot-dev/all-the-things-sdk";
 import { gitFetch, gitPull, refreshGit, setGitHost } from "./git";
 
 export default definePlugin({

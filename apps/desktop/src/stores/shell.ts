@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import type { NotifyOptions, WorkspaceInfo } from "@all-the-things/plugin-sdk";
+import type { NotifyOptions, WorkspaceInfo } from "@djoot-dev/all-the-things-sdk";
 import type { DiscoveredPlugin } from "../core/external-plugins";
 
 export type AppTheme = "obsidian" | "phosphor" | "paper" | "cobalt" | "sage";

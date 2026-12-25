@@ -1,4 +1,4 @@
-# @all-the-things/plugin-sdk
+# @djoot-dev/all-the-things-sdk
 
 ## Interfaces
 

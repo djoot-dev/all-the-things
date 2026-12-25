@@ -20,7 +20,7 @@ import type {
   SpawnOptions,
   Unsubscribe,
   WorkspaceInfo,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 import type { EventBus } from "./event-bus";
 import type { CommandRegistry } from "./command-registry";
 

@@ -6,7 +6,7 @@ Instead of juggling multiple terminal tabs for services, scripts, interactive sh
 
 ## Highlights
 
-- **Plugin-first architecture** — Services, interactive terminals, and script proxies all use the same `@all-the-things/plugin-sdk` contract.
+- **Plugin-first architecture** — Services, interactive terminals, and script proxies all use the same `@djoot-dev/all-the-things-sdk` contract.
 - **Domain-agnostic core** — The shell and Rust backend provide only generic OS primitives (`process`, `pty`, `fs`, `net`, `events`, `config`, `storage`, `secrets`, `ui`, `plugins`).
 - **Real interactive terminals** — `portable-pty` (ConPTY on Windows, native PTY on Unix) with `@xterm/xterm`, batched output, and bounded scrollback buffers.
 - **Reliable process cleanup** — Windows Job Objects (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) and Unix process groups ensure child process trees exit cleanly.
@@ -20,7 +20,7 @@ all-the-things/
 ├── apps/
 │   └── desktop/          # Tauri v2 + Vue 3 host shell & domain-agnostic Rust backend
 ├── packages/
-│   └── plugin-sdk/       # @all-the-things/plugin-sdk (manifest, HostAPI, definePlugin)
+│   └── plugin-sdk/       # @djoot-dev/all-the-things-sdk (manifest, HostAPI, definePlugin)
 ├── plugins/              # First-party plugins using the public SDK
 │   ├── services/         # Grouped service runner, launchSettings.json, inline logs & actions
 │   ├── terminals/        # Interactive PTY terminal sessions

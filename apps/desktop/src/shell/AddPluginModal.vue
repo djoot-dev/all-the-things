@@ -2,7 +2,7 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { X, Puzzle, Download } from "@lucide/vue";
-import type { Capability } from "@all-the-things/plugin-sdk";
+import type { Capability } from "@djoot-dev/all-the-things-sdk";
 import { RUNTIME_KEY } from "../core/runtime";
 import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
 import { isExternalPluginTrusted, trustExternalPlugin } from "../core/plugin-trust";

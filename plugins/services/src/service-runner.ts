@@ -4,7 +4,7 @@ import {
   stripAnsi,
   type HostAPI,
   type Unsubscribe,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 import {
   buildDotnetRunArgs,
   parseLaunchSettings,

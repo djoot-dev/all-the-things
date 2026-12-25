@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --filter @all-the-things/plugin-sdk build && vite",
-    "build": "bun --filter @all-the-things/plugin-sdk build && tsc --runExternalCode --noEmit && vite build",
+    "dev": "bun --filter @djoot-dev/all-the-things-sdk build && vite",
+    "build": "bun --filter @djoot-dev/all-the-things-sdk build && tsc --runExternalCode --noEmit && vite build",
     "typecheck": "tsc --runExternalCode --noEmit",
     "preview": "vite preview",
     "tauri": "tauri"
@@ -15,7 +15,7 @@
     "@all-the-things/plugin-git": "workspace:*",
     "@all-the-things/plugin-ports": "workspace:*",
     "@all-the-things/plugin-scripts": "workspace:*",
-    "@all-the-things/plugin-sdk": "workspace:*",
+    "@djoot-dev/all-the-things-sdk": "workspace:*",
     "@all-the-things/plugin-services": "workspace:*",
     "@all-the-things/plugin-terminals": "workspace:*",
     "@all-the-things/ui": "workspace:*",

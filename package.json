@@ -15,7 +15,7 @@
     "tauri:dev": "bun run build:sdk && bun --filter @all-the-things/desktop tauri dev",
     "tauri:build": "bun run build:sdk && bun --filter @all-the-things/desktop tauri build",
     "build": "bun run build:sdk && bun --filter @all-the-things/desktop build",
-    "build:sdk": "bun --filter @all-the-things/plugin-sdk build",
+    "build:sdk": "bun --filter @djoot-dev/all-the-things-sdk build",
     "typecheck": "bun run build:sdk && bun --filter '*' typecheck",
     "new-plugin": "bun scripts/new-plugin.ts",
     "docs:dev": "bun --filter @all-the-things/docs dev",

@@ -1,4 +1,4 @@
-[@all-the-things/plugin-sdk](../index.md) / Capability
+[@djoot-dev/all-the-things-sdk](../index.md) / Capability
 
 # Type Alias: Capability
 
@@ -16,4 +16,4 @@ type Capability =
   | "plugins";
 ```
 
-Defined in: [manifest.ts:1](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/manifest.ts#L1)
+Defined in: [manifest.ts:1](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/manifest.ts#L1)

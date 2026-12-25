@@ -5,7 +5,7 @@ import type {
   HomeCardState,
   HostAPI,
   PluginManifest,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 import { createScopedHost, type HostContext, type ScopedHost } from "./host-api";
 
 export type PluginStatus = "pending" | "active" | "error" | "disabled";

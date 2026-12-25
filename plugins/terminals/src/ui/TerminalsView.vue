@@ -5,7 +5,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Plus, RotateCw, Terminal, X } from "@lucide/vue";
-import { useHost, type Unsubscribe } from "@all-the-things/plugin-sdk";
+import { useHost, type Unsubscribe } from "@djoot-dev/all-the-things-sdk";
 import {
   activeTabId,
   closeTerminalTab,

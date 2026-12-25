@@ -196,7 +196,7 @@ jobs:
           fi
 
   publish-sdk:
-    name: Publish @all-the-things/plugin-sdk
+    name: Publish @djoot-dev/all-the-things-sdk
     needs: create-release
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -231,9 +231,9 @@ jobs:
       - name: Check if version is already published
         id: check
         run: |
-          if npm view "@all-the-things/plugin-sdk@${{ steps.version.outputs.sdk_version }}" version >/dev/null 2>&1; then
+          if npm view "@djoot-dev/all-the-things-sdk@${{ steps.version.outputs.sdk_version }}" version >/dev/null 2>&1; then
             echo "already_published=true" >> "$GITHUB_OUTPUT"
-            echo "@all-the-things/plugin-sdk@${{ steps.version.outputs.sdk_version }} is already published; skipping."
+            echo "@djoot-dev/all-the-things-sdk@${{ steps.version.outputs.sdk_version }} is already published; skipping."
           else
             echo "already_published=false" >> "$GITHUB_OUTPUT"
           fi
@@ -245,8 +245,8 @@ jobs:
       - name: Build and typecheck SDK
         if: steps.check.outputs.already_published != 'true'
         run: |
-          bun --filter @all-the-things/plugin-sdk build
-          bun --filter @all-the-things/plugin-sdk typecheck
+          bun --filter @djoot-dev/all-the-things-sdk build
+          bun --filter @djoot-dev/all-the-things-sdk typecheck
 
       - name: Publish to npm
         if: steps.check.outputs.already_published != 'true'

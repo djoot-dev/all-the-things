@@ -4,7 +4,7 @@ import {
   stripAnsi,
   type HostAPI,
   type ProcessHandle,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 
 export interface DockerPluginConfig {
   composeFile?: string;

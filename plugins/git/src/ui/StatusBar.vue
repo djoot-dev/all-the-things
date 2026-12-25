@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { GitBranch } from "@lucide/vue";
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 import { gitState } from "../git";
 
 const host = useHost();

@@ -149,7 +149,7 @@ writeFileSync(
         typecheck: "tsc --runExternalCode --noEmit",
       },
       dependencies: {
-        "@all-the-things/plugin-sdk": "workspace:*",
+        "@djoot-dev/all-the-things-sdk": "workspace:*",
       },
       peerDependencies: {
         vue: "^3.5.0",
@@ -196,7 +196,7 @@ writeFileSync(
 
 writeFileSync(
   join(pluginDir, "src", "index.ts"),
-  `import { definePlugin } from "@all-the-things/plugin-sdk";
+  `import { definePlugin } from "@djoot-dev/all-the-things-sdk";
 
 export default definePlugin({
   manifest: {
@@ -235,7 +235,7 @@ writeFileSync(
   join(pluginDir, "src", "ui", `${componentName}.vue`),
   `<script setup lang="ts">
 import { Puzzle } from "@lucide/vue";
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 
 const host = useHost();
 

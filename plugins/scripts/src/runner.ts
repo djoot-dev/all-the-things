@@ -5,7 +5,7 @@ import {
   type HostAPI,
   type ProcessHandle,
   type Unsubscribe,
-} from "@all-the-things/plugin-sdk";
+} from "@djoot-dev/all-the-things-sdk";
 import {
   parseJustfileRecipes,
   parseMakefileTargets,

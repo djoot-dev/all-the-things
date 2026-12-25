@@ -5,7 +5,7 @@ All the Things is built around a strict separation between a **domain-agnostic c
 ## Core Principles
 
 1. **Domain-agnostic core:** Neither the Vue host shell (`apps/desktop/src/`) nor the Rust backend (`apps/desktop/src-tauri/`) contains domain concepts such as `dotnet`, `docker`, `git`, `bun`, or `launchSettings`. The core only provides generic OS and UI primitives (`process`, `pty`, `sidecar`, `fs`, `net`, `events`, `config`, `storage`, `secrets`, `plugins`, `ui`).
-2. **Plugin-first architecture:** Every feature—built-in or external—conforms to `@all-the-things/plugin-sdk`.
+2. **Plugin-first architecture:** Every feature—built-in or external—conforms to `@djoot-dev/all-the-things-sdk`.
 3. **Strict boundaries:** Plugins cannot import host internals or other plugins directly. Cross-plugin collaboration happens exclusively through `host.events` and `host.plugins.invoke(...)`.
 4. **Fault isolation:** Every plugin activates inside an error boundary. Activation or runtime failures render an isolated error state with a **Reload** button on the plugin's Home Hub card without affecting other plugins or running processes.
 5. **Cross-platform by design:** Windows, macOS, and Linux are first-class targets supported via isolated platform modules in Rust.
@@ -26,7 +26,7 @@ all-the-things/
 │               ├── core/         # process_manager, pty_manager, config_store, watcher
 │               └── platform/     # windows.rs, unix.rs
 ├── packages/
-│   └── plugin-sdk/               # @all-the-things/plugin-sdk
+│   └── plugin-sdk/               # @djoot-dev/all-the-things-sdk
 ├── plugins/                      # First-party plugins using the public SDK
 │   ├── services/
 │   ├── terminals/

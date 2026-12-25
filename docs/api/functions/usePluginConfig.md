@@ -1,4 +1,4 @@
-[@all-the-things/plugin-sdk](../index.md) / usePluginConfig
+[@djoot-dev/all-the-things-sdk](../index.md) / usePluginConfig
 
 # Function: usePluginConfig()
 
@@ -6,7 +6,7 @@
 function usePluginConfig<T>(host, defaults): PluginConfigState<T>;
 ```
 
-Defined in: [vue.ts:24](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/vue.ts#L24)
+Defined in: [vue.ts:24](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/vue.ts#L24)
 
 Reactive wrapper around `host.config` that stays synced with external config updates.
 

@@ -1,12 +1,12 @@
 # Testing Plugins
 
-`@all-the-things/plugin-sdk` ships an in-memory [`createMockHost`](/api/functions/createMockHost) helper (exported from both `@all-the-things/plugin-sdk` and `@all-the-things/plugin-sdk/testing`) so you can unit-test plugin activation, commands, config reactions, and cross-plugin actions with `bun test`—no Tauri runtime required.
+`@djoot-dev/all-the-things-sdk` ships an in-memory [`createMockHost`](/api/functions/createMockHost) helper (exported from both `@djoot-dev/all-the-things-sdk` and `@djoot-dev/all-the-things-sdk/testing`) so you can unit-test plugin activation, commands, config reactions, and cross-plugin actions with `bun test`—no Tauri runtime required.
 
 ## Basic Example
 
 ```ts
 import { describe, expect, it, mock } from "bun:test";
-import { createMockHost } from "@all-the-things/plugin-sdk/testing";
+import { createMockHost } from "@djoot-dev/all-the-things-sdk/testing";
 import myPlugin from "./index";
 
 describe("myPlugin", () => {

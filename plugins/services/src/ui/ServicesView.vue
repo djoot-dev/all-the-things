@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 import { CopyButton, EmptyState, PageHeader, ThemedSelect } from "@all-the-things/ui";
 import {
   Boxes,

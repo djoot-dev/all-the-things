@@ -2,7 +2,7 @@
 import { computed, inject } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { Home, AlertTriangle, PanelLeftOpen, PanelLeftClose } from "@lucide/vue";
-import type { StatusTone } from "@all-the-things/plugin-sdk";
+import type { StatusTone } from "@djoot-dev/all-the-things-sdk";
 import { Tooltip, type TooltipBadge, type TooltipItem } from "@all-the-things/ui";
 import { RUNTIME_KEY } from "../core/runtime";
 import { resolvePluginIcon } from "../core/icons";

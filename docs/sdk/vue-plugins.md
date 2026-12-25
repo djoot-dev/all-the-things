@@ -33,7 +33,7 @@ Access `HostAPI` directly inside `<script setup>` without storing module-level g
 
 ```vue
 <script setup lang="ts">
-import { useHost } from "@all-the-things/plugin-sdk";
+import { useHost } from "@djoot-dev/all-the-things-sdk";
 
 const host = useHost();
 
@@ -49,7 +49,7 @@ Reactive wrapper around `host.config` that loads initial configuration, stays sy
 
 ```vue
 <script setup lang="ts">
-import { useHost, usePluginConfig } from "@all-the-things/plugin-sdk";
+import { useHost, usePluginConfig } from "@djoot-dev/all-the-things-sdk";
 
 const host = useHost();
 const { config, ready, save, reload } = usePluginConfig(host, {
@@ -74,4 +74,4 @@ If you render canvas/WebGL content (such as `xterm.js`), listen for theme change
 
 ## External Vue Plugins (Shared Runtime Shims)
 
-External plugins loaded from `.all-the-things/plugins/` or user app data do **not** need to bundle Vue or the SDK. When loading an external ES module, the host automatically rewrites bare imports of `"vue"` and `"@all-the-things/plugin-sdk"` to point to the host's live runtime instances—ensuring Vue reactivity and `useHost()` injection work seamlessly across the boundary.
+External plugins loaded from `.all-the-things/plugins/` or user app data do **not** need to bundle Vue or the SDK. When loading an external ES module, the host automatically rewrites bare imports of `"vue"` and `"@djoot-dev/all-the-things-sdk"` to point to the host's live runtime instances—ensuring Vue reactivity and `useHost()` injection work seamlessly across the boundary.

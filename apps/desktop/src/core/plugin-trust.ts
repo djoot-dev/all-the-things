@@ -1,4 +1,4 @@
-import type { Capability } from "@all-the-things/plugin-sdk";
+import type { Capability } from "@djoot-dev/all-the-things-sdk";
 import type { DiscoveredPlugin } from "./external-plugins";
 
 const TRUST_STORAGE_KEY = "att:trusted-external-plugins";

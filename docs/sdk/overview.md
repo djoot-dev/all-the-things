@@ -1,10 +1,10 @@
 # Plugin SDK Overview
 
-Every feature in **All the Things** is implemented as a plugin conforming to the `@all-the-things/plugin-sdk` contract. Built-in plugins (`services`, `terminals`, `scripts`, `ports`, `git`, `docker`) use the exact same API as external workspace and user plugins.
+Every feature in **All the Things** is implemented as a plugin conforming to the `@djoot-dev/all-the-things-sdk` contract. Built-in plugins (`services`, `terminals`, `scripts`, `ports`, `git`, `docker`) use the exact same API as external workspace and user plugins.
 
 ## Strict Boundaries
 
-- Plugins may only import `@all-the-things/plugin-sdk` (plus standard UI/utility dependencies like `vue` or `@lucide/vue`).
+- Plugins may only import `@djoot-dev/all-the-things-sdk` (plus standard UI/utility dependencies like `vue` or `@lucide/vue`).
 - Plugins **never** import host shell internals or other plugins directly.
 - Cross-plugin communication goes through `host.events` (pub/sub) or `host.plugins.invoke(...)` (request/response actions).
 
@@ -22,7 +22,7 @@ Choose the lightest level that fits your tool:
 A plugin exports a [`DevHubPlugin`](/api/interfaces/DevHubPlugin) object (optionally wrapped with [`definePlugin`](/api/functions/definePlugin) for strict TypeScript checking):
 
 ```ts
-import { definePlugin } from "@all-the-things/plugin-sdk";
+import { definePlugin } from "@djoot-dev/all-the-things-sdk";
 
 export default definePlugin({
   manifest: {

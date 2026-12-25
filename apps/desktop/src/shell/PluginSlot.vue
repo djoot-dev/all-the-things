@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { provide, type Component } from "vue";
-import { HOST_KEY, type HostAPI } from "@all-the-things/plugin-sdk";
+import { HOST_KEY, type HostAPI } from "@djoot-dev/all-the-things-sdk";
 
 const props = defineProps<{
   component: Component;

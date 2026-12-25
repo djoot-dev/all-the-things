@@ -1,7 +1,7 @@
 import type { InjectionKey } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { DevHubPlugin, Platform, WorkspaceInfo } from "@all-the-things/plugin-sdk";
+import type { DevHubPlugin, Platform, WorkspaceInfo } from "@djoot-dev/all-the-things-sdk";
 import { router } from "../router";
 import { useShellStore, type LoadedWorkspacePayload } from "../stores/shell";
 import { CommandRegistry } from "./command-registry";

@@ -1,7 +1,7 @@
 import * as VueRuntime from "vue";
-import * as PluginSdkRuntime from "@all-the-things/plugin-sdk";
+import * as PluginSdkRuntime from "@djoot-dev/all-the-things-sdk";
 import { invoke } from "@tauri-apps/api/core";
-import type { DevHubPlugin, PluginManifest } from "@all-the-things/plugin-sdk";
+import type { DevHubPlugin, PluginManifest } from "@djoot-dev/all-the-things-sdk";
 
 export interface DiscoveredPlugin {
   id: string;
@@ -16,9 +16,11 @@ interface SharedRuntimeBridge {
   sdk: typeof PluginSdkRuntime;
 }
 
-const SHARED_SHIM_URLS: Partial<Record<"vue" | "@all-the-things/plugin-sdk", string>> = {};
+type SharedSpec = "vue" | "@djoot-dev/all-the-things-sdk" | "@all-the-things/plugin-sdk";
 
-function ensureSharedRuntimeShims(): Record<"vue" | "@all-the-things/plugin-sdk", string> {
+const SHARED_SHIM_URLS: Partial<Record<"vue" | "sdk", string>> = {};
+
+function ensureSharedRuntimeShims(): Record<"vue" | "sdk", string> {
   const g = globalThis as unknown as { __ATT_RUNTIME__?: SharedRuntimeBridge };
   if (!g.__ATT_RUNTIME__) {
     g.__ATT_RUNTIME__ = { vue: VueRuntime, sdk: PluginSdkRuntime };
@@ -33,30 +35,30 @@ function ensureSharedRuntimeShims(): Record<"vue" | "@all-the-things/plugin-sdk"
     SHARED_SHIM_URLS.vue = URL.createObjectURL(new Blob([shim], { type: "text/javascript" }));
   }
 
-  if (!SHARED_SHIM_URLS["@all-the-things/plugin-sdk"]) {
+  if (!SHARED_SHIM_URLS.sdk) {
     const exports = Object.keys(PluginSdkRuntime)
       .filter((k) => k !== "default" && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k))
       .map((k) => `export const ${k} = rt.${k};`)
       .join("\n");
     const shim = `const rt = globalThis.__ATT_RUNTIME__.sdk;\n${exports}\nexport default rt;\n`;
-    SHARED_SHIM_URLS["@all-the-things/plugin-sdk"] = URL.createObjectURL(
+    SHARED_SHIM_URLS.sdk = URL.createObjectURL(
       new Blob([shim], { type: "text/javascript" }),
     );
   }
 
-  return SHARED_SHIM_URLS as Record<"vue" | "@all-the-things/plugin-sdk", string>;
+  return SHARED_SHIM_URLS as Record<"vue" | "sdk", string>;
 }
 
 /**
- * Rewrites bare `vue` and `@all-the-things/plugin-sdk` ES module specifiers in an external
+ * Rewrites bare `vue` and `@djoot-dev/all-the-things-sdk` ES module specifiers in an external
  * plugin so it shares the host's live Vue reactivity and SDK instances without bundling them.
  */
 function rewriteSharedImports(source: string): string {
   const shims = ensureSharedRuntimeShims();
   return source.replace(
-    /(\b(?:import|export)\b[\s\S]*?\bfrom\s*)(["'])(vue|@all-the-things\/plugin-sdk)\2/g,
-    (_match, prefix: string, quote: string, spec: "vue" | "@all-the-things/plugin-sdk") =>
-      `${prefix}${quote}${shims[spec]}${quote}`,
+    /(\b(?:import|export)\b[\s\S]*?\bfrom\s*)(["'])(vue|@djoot-dev\/all-the-things-sdk|@all-the-things\/plugin-sdk)\2/g,
+    (_match, prefix: string, quote: string, spec: SharedSpec) =>
+      `${prefix}${quote}${spec === "vue" ? shims.vue : shims.sdk}${quote}`,
   );
 }
 

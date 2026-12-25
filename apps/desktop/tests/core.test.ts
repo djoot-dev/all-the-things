@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { DevHubPlugin, PluginManifest } from "@all-the-things/plugin-sdk";
+import type { DevHubPlugin, PluginManifest } from "@djoot-dev/all-the-things-sdk";
 import { CommandRegistry } from "../src/core/command-registry";
 import { EventBus } from "../src/core/event-bus";
 import { createScopedHost, type HostContext } from "../src/core/host-api";

@@ -18,7 +18,7 @@ hero:
 
 features:
   - title: Plugin-First Architecture
-    details: Every feature—including Services, Terminals, Scripts, Ports, Git, and Docker—is built on the public @all-the-things/plugin-sdk contract.
+    details: Every feature—including Services, Terminals, Scripts, Ports, Git, and Docker—is built on the public @djoot-dev/all-the-things-sdk contract.
   - title: Zero-Build Workspace Plugins
     details: Drop a manifest.json and index.js into .all-the-things/plugins/ for instant hot-reloading cards, commands, and full views—no rebuild required.
   - title: Domain-Agnostic Rust Core

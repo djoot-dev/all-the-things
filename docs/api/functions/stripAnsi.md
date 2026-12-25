@@ -1,4 +1,4 @@
-[@all-the-things/plugin-sdk](../index.md) / stripAnsi
+[@djoot-dev/all-the-things-sdk](../index.md) / stripAnsi
 
 # Function: stripAnsi()
 
@@ -6,7 +6,7 @@
 function stripAnsi(input): string;
 ```
 
-Defined in: [utils.ts:7](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/utils.ts#L7)
+Defined in: [utils.ts:7](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/utils.ts#L7)
 
 Removes ANSI escape codes from terminal/process output.
 
