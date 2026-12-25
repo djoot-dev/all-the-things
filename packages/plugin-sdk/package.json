@@ -1,6 +1,6 @@
 {
   "name": "@djoot-dev/all-the-things-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Plugin SDK, TypeScript types, Vue helpers, and test mocks for All the Things desktop dev hub.",
   "license": "MIT",
   "repository": {

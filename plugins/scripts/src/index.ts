@@ -11,7 +11,7 @@ export default definePlugin({
   manifest: {
     id: "scripts",
     name: "Scripts",
-    version: "0.2.0",
+    version: "0.3.0",
     description: "Discover and run tasks from package.json, Makefile, justfile, or custom config.",
     icon: "play",
     capabilities: ["process", "fs", "events", "storage", "ui", "plugins"],

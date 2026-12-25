@@ -10,7 +10,7 @@ export default definePlugin({
   manifest: {
     id: "terminals",
     name: "Terminals",
-    version: "0.2.0",
+    version: "0.3.0",
     description: "Interactive PTY terminal sessions with theme-synced palettes.",
     icon: "terminal",
     capabilities: ["pty", "ui", "plugins"],
