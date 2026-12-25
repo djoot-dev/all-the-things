@@ -92,14 +92,13 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
         activate() {},
       };
       loadedExternalPlugins.push(placeholder);
-      await registry.register(placeholder, { disabled: true });
+      await registry.register(placeholder, { disabled: true, external: discovered });
       shell.pendingTrustPlugins.push({
         discovered,
         onApprove: async () => {
           trustExternalPlugin(discovered);
           const loaded = await loadExternalPlugin(discovered);
-          await registry.replace(loaded);
-          await registry.activate(discovered.id);
+          await registry.replace(loaded, { external: discovered, disabled: false });
         },
         onDecline: () => {
           shell.pushToast("plugins", {
@@ -112,7 +111,7 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     } else {
       const loaded = await loadExternalPlugin(discovered);
       loadedExternalPlugins.push(loaded);
-      await registry.register(loaded, { disabled: isDisabled });
+      await registry.register(loaded, { disabled: isDisabled, external: discovered });
     }
   }
 
@@ -166,8 +165,30 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     void listen<DiscoveredPlugin>("plugins:external-changed", async (event) => {
       const discovered = event.payload;
       if (builtInIds.has(discovered.id)) return;
+      if (!isExternalPluginTrusted(discovered)) {
+        const placeholder: DevHubPlugin = { manifest: discovered.manifest, activate() {} };
+        await registry.replace(placeholder, { external: discovered, disabled: true });
+        if (!shell.pendingTrustPlugins.some((p) => p.discovered.id === discovered.id)) {
+          shell.pendingTrustPlugins.push({
+            discovered,
+            onApprove: async () => {
+              trustExternalPlugin(discovered);
+              const loaded = await loadExternalPlugin(discovered);
+              await registry.replace(loaded, { external: discovered, disabled: false });
+            },
+            onDecline: () => {
+              shell.pushToast("plugins", {
+                level: "info",
+                title: `Kept "${discovered.manifest.name}" disabled`,
+                body: "Updated plugin requested new permissions.",
+              });
+            },
+          });
+        }
+        return;
+      }
       const reloaded = await loadExternalPlugin(discovered);
-      await registry.replace(reloaded);
+      await registry.replace(reloaded, { external: discovered });
       shell.pushToast("plugins", {
         level: "info",
         title: `Hot-reloaded ${reloaded.manifest.name}`,

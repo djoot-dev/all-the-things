@@ -7,6 +7,7 @@ import type {
   PluginManifest,
 } from "@djoot-dev/all-the-things-sdk";
 import { createScopedHost, type HostContext, type ScopedHost } from "./host-api";
+import type { DiscoveredPlugin } from "./external-plugins";
 
 export type PluginStatus = "pending" | "active" | "error" | "disabled";
 
@@ -15,6 +16,7 @@ export interface LoadedPluginRecord {
   status: PluginStatus;
   error?: string;
   host?: HostAPI;
+  external?: DiscoveredPlugin;
   homeCardState?: HomeCardState;
   declarativeView?: DeclarativeViewState;
   homeCard?: Component;
@@ -60,7 +62,10 @@ export class PluginRegistry {
     return this.list().filter((r) => r.status !== "disabled" && r.manifest.contributes?.sidebar);
   }
 
-  async register(plugin: DevHubPlugin, options?: { disabled?: boolean }): Promise<void> {
+  async register(
+    plugin: DevHubPlugin,
+    options?: { disabled?: boolean; external?: DiscoveredPlugin },
+  ): Promise<void> {
     const { manifest } = plugin;
     if (this.records.has(manifest.id)) {
       throw new Error(`Plugin "${manifest.id}" is already registered.`);
@@ -70,12 +75,14 @@ export class PluginRegistry {
       this.records.set(manifest.id, {
         manifest,
         status: "disabled",
+        external: options.external,
       });
       return;
     }
     this.records.set(manifest.id, {
       manifest,
       status: "pending",
+      external: options?.external,
     });
     await this.activate(manifest.id);
   }
@@ -161,24 +168,38 @@ export class PluginRegistry {
     await this.activate(pluginId);
   }
 
-  /** Replaces an existing plugin definition in-place (used for external plugin hot-reload). */
-  async replace(plugin: DevHubPlugin): Promise<void> {
+  /** Deactivates and removes a plugin from the registry (used when uninstalling). */
+  async unregister(pluginId: string): Promise<void> {
+    if (!this.records.has(pluginId)) return;
+    await this.deactivate(pluginId);
+    this.instances.delete(pluginId);
+    this.records.delete(pluginId);
+  }
+
+  /** Replaces an existing plugin definition in-place (used for external plugin hot-reload/updates). */
+  async replace(
+    plugin: DevHubPlugin,
+    options?: { external?: DiscoveredPlugin; disabled?: boolean },
+  ): Promise<void> {
     const pluginId = plugin.manifest.id;
     const existing = this.records.get(pluginId);
     if (!existing) {
-      await this.register(plugin);
+      await this.register(plugin, options);
       return;
     }
-    const wasDisabled = existing.status === "disabled";
+    const stayDisabled = options?.disabled ?? existing.status === "disabled";
     await this.deactivate(pluginId);
     this.instances.set(pluginId, plugin);
     existing.manifest = plugin.manifest;
+    if (options?.external !== undefined) {
+      existing.external = options.external;
+    }
     existing.homeCard = undefined;
     existing.view = undefined;
     existing.settings = undefined;
     existing.statusBar = undefined;
     existing.error = undefined;
-    if (wasDisabled) {
+    if (stayDisabled) {
       existing.status = "disabled";
       return;
     }

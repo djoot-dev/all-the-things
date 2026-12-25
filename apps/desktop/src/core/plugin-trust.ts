@@ -57,3 +57,15 @@ export function trustExternalPlugin(plugin: DiscoveredPlugin): void {
   map[trustKey(plugin)] = capabilityFingerprint(plugin.manifest.capabilities);
   writeTrustMap(map);
 }
+
+/** Removes persisted trust for an uninstalled external plugin. */
+export function revokeExternalPluginTrust(
+  plugin: Pick<DiscoveredPlugin, "scope" | "dirPath">,
+): void {
+  const map = readTrustMap();
+  const key = trustKey(plugin);
+  if (key in map) {
+    delete map[key];
+    writeTrustMap(map);
+  }
+}

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowDown,
   ArrowUp,
@@ -17,9 +19,18 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Trash2,
   X,
 } from "@lucide/vue";
+import { ConfirmButton } from "@all-the-things/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
+import type { LoadedPluginRecord } from "../core/plugin-registry";
+import {
+  isExternalPluginTrusted,
+  revokeExternalPluginTrust,
+  trustExternalPlugin,
+} from "../core/plugin-trust";
 import { RUNTIME_KEY } from "../core/runtime";
 import { isTauriRuntime, RELEASES_PAGE_URL } from "../core/updater";
 import {
@@ -34,9 +45,13 @@ import AppLogo from "../components/AppLogo.vue";
 const runtime = inject(RUNTIME_KEY)!;
 const shell = useShellStore();
 const updates = useUpdatesStore();
+const route = useRoute();
+const router = useRouter();
 
 const searchQuery = ref("");
 const activePluginSettingsId = ref<string | null>(null);
+const updatingPluginId = ref<string | null>(null);
+const uninstallingPluginId = ref<string | null>(null);
 
 const plugins = computed(() => runtime.registry.list());
 const pluginIds = computed(() => plugins.value.map((p) => p.manifest.id));
@@ -189,6 +204,102 @@ async function togglePluginEnabled(pluginId: string, currentlyDisabled: boolean)
     if (activePluginSettingsId.value === pluginId) {
       activePluginSettingsId.value = null;
     }
+  }
+}
+
+async function updatePlugin(record: LoadedPluginRecord) {
+  const ext = record.external;
+  if (!ext?.source || !isTauriRuntime() || updatingPluginId.value) return;
+
+  const id = record.manifest.id;
+  updatingPluginId.value = id;
+  try {
+    const updated = await invoke<DiscoveredPlugin>("plugins_update", {
+      req: {
+        id,
+        scope: ext.scope,
+        workspacePath: shell.workspace.path,
+      },
+    });
+
+    if (!isExternalPluginTrusted(updated)) {
+      await runtime.registry.replace(
+        { manifest: updated.manifest, activate() {} },
+        { external: updated, disabled: true },
+      );
+      if (!shell.pendingTrustPlugins.some((p) => p.discovered.id === updated.id)) {
+        shell.pendingTrustPlugins.push({
+          discovered: updated,
+          onApprove: async () => {
+            trustExternalPlugin(updated);
+            const loaded = await loadExternalPlugin(updated);
+            await runtime.registry.replace(loaded, { external: updated, disabled: false });
+          },
+          onDecline: () => {
+            shell.pushToast("plugins", {
+              level: "info",
+              title: `Updated "${updated.manifest.name}" (disabled)`,
+              body: "New permissions must be approved before enabling.",
+            });
+          },
+        });
+      }
+      return;
+    }
+
+    const loaded = await loadExternalPlugin(updated);
+    await runtime.registry.replace(loaded, { external: updated });
+    shell.pushToast("plugins", {
+      level: "info",
+      title: `Updated "${updated.manifest.name}"`,
+      body: `Now on v${updated.manifest.version} (${ext.source})`,
+    });
+  } catch (err) {
+    shell.pushToast("plugins", {
+      level: "error",
+      title: `Failed to update "${record.manifest.name}"`,
+      body: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    updatingPluginId.value = null;
+  }
+}
+
+async function uninstallPlugin(record: LoadedPluginRecord) {
+  const ext = record.external;
+  if (!ext?.managed || !isTauriRuntime() || uninstallingPluginId.value) return;
+
+  const id = record.manifest.id;
+  uninstallingPluginId.value = id;
+  try {
+    await runtime.registry.unregister(id);
+    await invoke("plugins_uninstall", {
+      req: {
+        id,
+        scope: ext.scope,
+        workspacePath: shell.workspace.path,
+      },
+    });
+    revokeExternalPluginTrust(ext);
+    if (activePluginSettingsId.value === id) {
+      activePluginSettingsId.value = null;
+    }
+    if (route.path === `/p/${id}` || route.path.startsWith(`/p/${id}/`)) {
+      void router.push("/");
+    }
+    shell.pushToast("plugins", {
+      level: "info",
+      title: `Uninstalled "${record.manifest.name}"`,
+      body: ext.dirPath,
+    });
+  } catch (err) {
+    shell.pushToast("plugins", {
+      level: "error",
+      title: `Failed to uninstall "${record.manifest.name}"`,
+      body: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    uninstallingPluginId.value = null;
   }
 }
 
@@ -485,6 +596,13 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                             v{{ record.manifest.version }}
                           </span>
                           <span
+                            v-if="record.external"
+                            class="rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 text-[10px] capitalize text-text-muted"
+                            :title="record.external.dirPath"
+                          >
+                            {{ record.external.scope }}
+                          </span>
+                          <span
                             class="rounded px-1.5 py-0.5 text-[10px] font-medium capitalize"
                             :class="
                               record.status === 'active'
@@ -564,6 +682,45 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                       >
                         <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
+                      <button
+                        v-if="record.external?.source"
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-40"
+                        :disabled="
+                          updatingPluginId === record.manifest.id ||
+                          uninstallingPluginId === record.manifest.id
+                        "
+                        :title="`Update from ${record.external.source}`"
+                        :aria-label="`Update ${record.manifest.name}`"
+                        @click="void updatePlugin(record)"
+                      >
+                        <Loader2
+                          v-if="updatingPluginId === record.manifest.id"
+                          class="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <Download v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <ConfirmButton
+                        v-if="record.external?.managed"
+                        confirm-label="Uninstall"
+                        title="Uninstall plugin"
+                        :aria-label="`Uninstall ${record.manifest.name}`"
+                        :disabled="
+                          uninstallingPluginId === record.manifest.id ||
+                          updatingPluginId === record.manifest.id
+                        "
+                        @confirm="void uninstallPlugin(record)"
+                      >
+                        <template #icon>
+                          <Loader2
+                            v-if="uninstallingPluginId === record.manifest.id"
+                            class="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                          <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                        </template>
+                      </ConfirmButton>
                     </div>
                   </div>
                   <div

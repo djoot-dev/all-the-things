@@ -70,6 +70,8 @@ pub fn run() {
             commands::plugins::plugins_read_entry,
             commands::plugins::plugins_create,
             commands::plugins::plugins_install_from_source,
+            commands::plugins::plugins_uninstall,
+            commands::plugins::plugins_update,
             commands::plugins::plugins_start_watch,
             commands::sidecar::sidecar_start,
             commands::sidecar::sidecar_request,

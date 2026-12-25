@@ -184,6 +184,45 @@ describe("PluginRegistry", () => {
     expect(versionSeen).toBe("2.0.0");
     expect(registry.records.get("a")?.manifest.version).toBe("2.0.0");
   });
+
+  test("unregisters a plugin, calls deactivate, and disposes its resources", async () => {
+    const ctx = makeContext();
+    const registry = new PluginRegistry(ctx);
+    let deactivated = false;
+
+    await registry.register(
+      {
+        manifest: { id: "ext", name: "Ext", version: "1.0.0", capabilities: ["ui"] },
+        activate(host) {
+          host.ui.registerCommand("ping", () => {});
+        },
+        deactivate() {
+          deactivated = true;
+        },
+      },
+      {
+        external: {
+          id: "ext",
+          manifest: { id: "ext", name: "Ext", version: "1.0.0", capabilities: ["ui"] },
+          entryPath: "/tmp/ext/index.js",
+          dirPath: "/tmp/ext",
+          scope: "user",
+          managed: true,
+          source: "github:acme/ext",
+        },
+      },
+    );
+
+    expect(registry.has("ext")).toBe(true);
+    expect(registry.records.get("ext")?.external?.managed).toBe(true);
+    expect(ctx.commands.list()).toHaveLength(1);
+
+    await registry.unregister("ext");
+
+    expect(deactivated).toBe(true);
+    expect(registry.has("ext")).toBe(false);
+    expect(ctx.commands.list()).toHaveLength(0);
+  });
 });
 
 describe("buildWorkspaceJsonSchema", () => {

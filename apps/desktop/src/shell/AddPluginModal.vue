@@ -123,14 +123,16 @@ async function installFromSource(rawSource?: string) {
     shell.missingPluginSources = shell.missingPluginSources.filter((s) => s.id !== installed.id);
 
     if (!isExternalPluginTrusted(installed)) {
-      await runtime.registry.register({ manifest: installed.manifest, activate() {} }, { disabled: true });
+      await runtime.registry.register(
+        { manifest: installed.manifest, activate() {} },
+        { disabled: true, external: installed },
+      );
       shell.pendingTrustPlugins.push({
         discovered: installed,
         onApprove: async () => {
           trustExternalPlugin(installed);
           const loaded = await loadExternalPlugin(installed);
-          await runtime.registry.replace(loaded);
-          await runtime.registry.activate(installed.id);
+          await runtime.registry.replace(loaded, { external: installed, disabled: false });
         },
         onDecline: () => {
           shell.pushToast("shell", {
@@ -142,7 +144,7 @@ async function installFromSource(rawSource?: string) {
       });
     } else {
       const plugin = await loadExternalPlugin(installed);
-      await runtime.registry.register(plugin);
+      await runtime.registry.register(plugin, { external: installed });
       shell.pushToast("shell", {
         level: "info",
         title: `Installed plugin "${installed.manifest.name}"`,
@@ -191,7 +193,7 @@ async function submit() {
     });
     trustExternalPlugin(created);
     const plugin = await loadExternalPlugin(created);
-    await runtime.registry.register(plugin);
+    await runtime.registry.register(plugin, { external: created });
     shell.pushToast("shell", {
       level: "info",
       title: `Created plugin "${created.manifest.name}"`,

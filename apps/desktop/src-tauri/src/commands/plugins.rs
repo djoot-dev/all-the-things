@@ -4,12 +4,22 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::AppState;
 
 static WATCH_GENERATION: AtomicU64 = AtomicU64::new(0);
+const INSTALL_META_FILE: &str = ".att-install.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PluginInstallMeta {
+    source: String,
+    #[serde(rename = "installedAt")]
+    installed_at: u64,
+    #[serde(rename = "updatedAt")]
+    updated_at: u64,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DiscoveredPlugin {
@@ -21,6 +31,30 @@ pub struct DiscoveredPlugin {
     pub dir_path: String,
     /// Origin scope: "user" (~/.all-the-things/plugins) or "workspace" (.all-the-things/plugins).
     pub scope: &'static str,
+    /// True when the plugin lives in a host-managed directory and can be uninstalled from the UI.
+    pub managed: bool,
+    /// Original git/GitHub source string if installed via `plugins_install_from_source`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+fn now_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn read_install_meta(plugin_dir: &Path) -> Option<PluginInstallMeta> {
+    let raw = fs::read_to_string(plugin_dir.join(INSTALL_META_FILE)).ok()?;
+    serde_json::from_str::<PluginInstallMeta>(&raw).ok()
+}
+
+fn write_install_meta(plugin_dir: &Path, meta: &PluginInstallMeta) -> Result<(), String> {
+    let serialized = serde_json::to_string_pretty(meta)
+        .map_err(|e| format!("failed to serialize install metadata: {}", e))?;
+    fs::write(plugin_dir.join(INSTALL_META_FILE), format!("{}\n", serialized))
+        .map_err(|e| format!("failed to write install metadata: {}", e))
 }
 
 fn user_plugins_dir(app: &AppHandle) -> Option<PathBuf> {
@@ -33,6 +67,7 @@ fn user_plugins_dir(app: &AppHandle) -> Option<PathBuf> {
 fn scan_plugin_dir(
     path: &Path,
     scope: &'static str,
+    managed: bool,
     id_override: Option<&str>,
     found: &mut HashMap<String, DiscoveredPlugin>,
 ) {
@@ -65,6 +100,8 @@ fn scan_plugin_dir(
         return;
     }
 
+    let source = read_install_meta(path).map(|m| m.source);
+
     found.insert(
         id.clone(),
         DiscoveredPlugin {
@@ -73,6 +110,8 @@ fn scan_plugin_dir(
             entry_path: entry_path.to_string_lossy().to_string(),
             dir_path: path.to_string_lossy().to_string(),
             scope,
+            managed,
+            source,
         },
     );
 }
@@ -83,7 +122,7 @@ fn scan_dir(dir: &Path, scope: &'static str, found: &mut HashMap<String, Discove
     };
 
     for entry in entries.flatten() {
-        scan_plugin_dir(&entry.path(), scope, None, found);
+        scan_plugin_dir(&entry.path(), scope, true, None, found);
     }
 }
 
@@ -125,7 +164,7 @@ pub fn plugins_discover(
         } else {
             Some(spec.id.trim())
         };
-        scan_plugin_dir(&candidate, "workspace", id_hint, &mut found);
+        scan_plugin_dir(&candidate, "workspace", false, id_hint, &mut found);
     }
 
     let mut list: Vec<DiscoveredPlugin> = found.into_values().collect();
@@ -390,6 +429,8 @@ rl.on("line", (line) => {
         entry_path: entry_path.to_string_lossy().to_string(),
         dir_path: plugin_dir.to_string_lossy().to_string(),
         scope,
+        managed: true,
+        source: None,
     })
 }
 
@@ -433,28 +474,71 @@ fn parse_plugin_git_source(raw: &str) -> Result<(String, Option<String>), String
     Err("Unsupported plugin source. Use github:owner/repo[@ref] or a git URL.".to_string())
 }
 
-/// Installs an external plugin from a `github:owner/repo[@ref]` or git URL into the user
-/// or workspace plugins directory using `git clone --depth 1`.
-#[tauri::command]
-pub async fn plugins_install_from_source(
-    app: AppHandle,
-    req: InstallPluginRequest,
-) -> Result<DiscoveredPlugin, String> {
-    let (clone_url, git_ref) = parse_plugin_git_source(&req.source)?;
-
-    let (base_dir, scope): (PathBuf, &'static str) = match req.scope.as_str() {
-        "workspace" => (
-            PathBuf::from(&req.workspace_path)
+fn resolve_managed_base_dir(
+    app: &AppHandle,
+    scope: &str,
+    workspace_path: &str,
+) -> Result<(PathBuf, &'static str), String> {
+    match scope {
+        "workspace" => Ok((
+            PathBuf::from(workspace_path)
                 .join(".all-the-things")
                 .join("plugins"),
             "workspace",
-        ),
-        _ => (
-            user_plugins_dir(&app)
+        )),
+        "user" => Ok((
+            user_plugins_dir(app)
                 .ok_or_else(|| "could not resolve OS app data directory".to_string())?,
             "user",
-        ),
-    };
+        )),
+        other => Err(format!(
+            "Unsupported plugin scope '{}'. Expected 'user' or 'workspace'.",
+            other
+        )),
+    }
+}
+
+fn resolve_managed_plugin_dir(base_dir: &Path, id: &str) -> Result<PathBuf, String> {
+    let trimmed = id.trim();
+    if !is_valid_plugin_id(trimmed) {
+        return Err(
+            "Plugin ID must be kebab-case (lowercase letters, numbers, and hyphens).".to_string(),
+        );
+    }
+    let target = base_dir.join(trimmed);
+    if !target.is_dir() {
+        return Err(format!(
+            "Plugin '{}' is not installed at '{}'.",
+            trimmed,
+            target.display()
+        ));
+    }
+    let canon_base = fs::canonicalize(base_dir)
+        .map_err(|e| format!("failed to resolve plugins directory: {}", e))?;
+    let canon_target = fs::canonicalize(&target)
+        .map_err(|e| format!("failed to resolve plugin directory: {}", e))?;
+    if !canon_target.starts_with(&canon_base) || canon_target == canon_base {
+        return Err("Refusing to operate outside the managed plugins directory.".to_string());
+    }
+    Ok(canon_target)
+}
+
+fn move_dir_into_place(src: &Path, dst: &Path) -> Result<(), String> {
+    if fs::rename(src, dst).is_err() {
+        copy_dir_recursive(src, dst).map_err(|e| {
+            let _ = fs::remove_dir_all(src);
+            format!("failed to copy plugin into '{}': {}", dst.display(), e)
+        })?;
+        let _ = fs::remove_dir_all(src);
+    }
+    Ok(())
+}
+
+async fn clone_and_validate_plugin(
+    source: &str,
+    expected_id: Option<&str>,
+) -> Result<(PathBuf, String, Value, String), String> {
+    let (clone_url, git_ref) = parse_plugin_git_source(source)?;
 
     let tmp_dir = std::env::temp_dir().join(format!("att-plugin-install-{}", uuid::Uuid::new_v4()));
     let mut cmd = tokio::process::Command::new("git");
@@ -498,11 +582,22 @@ pub async fn plugins_install_from_source(
             "manifest.json must declare a valid kebab-case \"id\".".to_string()
         })?;
 
+    if let Some(expected) = expected_id {
+        if id != expected {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            return Err(format!(
+                "Update aborted: repository manifest id '{}' does not match installed plugin '{}'.",
+                id, expected
+            ));
+        }
+    }
+
     let entry_file = manifest
         .get("entry")
         .and_then(Value::as_str)
-        .unwrap_or("index.js");
-    if !tmp_dir.join(entry_file).is_file() {
+        .unwrap_or("index.js")
+        .to_string();
+    if !tmp_dir.join(&entry_file).is_file() {
         let _ = fs::remove_dir_all(&tmp_dir);
         return Err(format!(
             "Plugin entry file '{}' not found in repository.",
@@ -511,34 +606,133 @@ pub async fn plugins_install_from_source(
     }
 
     let _ = fs::remove_dir_all(tmp_dir.join(".git"));
+    Ok((tmp_dir, id, manifest, entry_file))
+}
+
+/// Installs an external plugin from a `github:owner/repo[@ref]` or git URL into the user
+/// or workspace plugins directory using `git clone --depth 1`.
+#[tauri::command]
+pub async fn plugins_install_from_source(
+    app: AppHandle,
+    req: InstallPluginRequest,
+) -> Result<DiscoveredPlugin, String> {
+    let source = req.source.trim().to_string();
+    let (base_dir, scope) = resolve_managed_base_dir(&app, &req.scope, &req.workspace_path)?;
+    let (tmp_dir, id, manifest, entry_file) = clone_and_validate_plugin(&source, None).await?;
+
     fs::create_dir_all(&base_dir)
         .map_err(|e| format!("failed to create '{}': {}", base_dir.display(), e))?;
     let dest_dir = base_dir.join(&id);
+    let now = now_unix_ms();
+    let existing_installed_at = read_install_meta(&dest_dir).map(|m| m.installed_at);
+
     if dest_dir.exists() {
         if req.overwrite {
             fs::remove_dir_all(&dest_dir)
                 .map_err(|e| format!("failed to replace '{}': {}", dest_dir.display(), e))?;
         } else {
             let _ = fs::remove_dir_all(&tmp_dir);
-            return Err(format!("Plugin '{}' is already installed at '{}'.", id, dest_dir.display()));
+            return Err(format!(
+                "Plugin '{}' is already installed at '{}'.",
+                id,
+                dest_dir.display()
+            ));
         }
     }
 
-    if fs::rename(&tmp_dir, &dest_dir).is_err() {
-        copy_dir_recursive(&tmp_dir, &dest_dir).map_err(|e| {
-            let _ = fs::remove_dir_all(&tmp_dir);
-            format!("failed to copy plugin into '{}': {}", dest_dir.display(), e)
-        })?;
-        let _ = fs::remove_dir_all(&tmp_dir);
-    }
+    move_dir_into_place(&tmp_dir, &dest_dir)?;
+    write_install_meta(
+        &dest_dir,
+        &PluginInstallMeta {
+            source: source.clone(),
+            installed_at: existing_installed_at.unwrap_or(now),
+            updated_at: now,
+        },
+    )?;
 
-    let entry_path = dest_dir.join(entry_file);
+    let entry_path = dest_dir.join(&entry_file);
     Ok(DiscoveredPlugin {
         id,
         manifest,
         entry_path: entry_path.to_string_lossy().to_string(),
         dir_path: dest_dir.to_string_lossy().to_string(),
         scope,
+        managed: true,
+        source: Some(source),
+    })
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ManagePluginRequest {
+    pub id: String,
+    pub scope: String,
+    #[serde(rename = "workspacePath")]
+    pub workspace_path: String,
+}
+
+/// Removes an installed external plugin from the managed user or workspace plugins directory.
+#[tauri::command]
+pub fn plugins_uninstall(app: AppHandle, req: ManagePluginRequest) -> Result<(), String> {
+    let (base_dir, _scope) = resolve_managed_base_dir(&app, &req.scope, &req.workspace_path)?;
+    let plugin_dir = resolve_managed_plugin_dir(&base_dir, &req.id)?;
+    fs::remove_dir_all(&plugin_dir)
+        .map_err(|e| format!("failed to remove '{}': {}", plugin_dir.display(), e))
+}
+
+/// Re-fetches an installed external plugin from its recorded git/GitHub source and replaces it in place.
+#[tauri::command]
+pub async fn plugins_update(
+    app: AppHandle,
+    req: ManagePluginRequest,
+) -> Result<DiscoveredPlugin, String> {
+    let (base_dir, scope) = resolve_managed_base_dir(&app, &req.scope, &req.workspace_path)?;
+    let plugin_dir = resolve_managed_plugin_dir(&base_dir, &req.id)?;
+    let meta = read_install_meta(&plugin_dir).ok_or_else(|| {
+        format!(
+            "Plugin '{}' has no recorded install source and cannot be updated automatically.",
+            req.id
+        )
+    })?;
+
+    let (tmp_dir, id, manifest, entry_file) =
+        clone_and_validate_plugin(&meta.source, Some(req.id.trim())).await?;
+
+    let backup_dir = base_dir.join(format!(".{}-backup-{}", id, uuid::Uuid::new_v4()));
+    fs::rename(&plugin_dir, &backup_dir).map_err(|e| {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        format!("failed to stage existing plugin for update: {}", e)
+    })?;
+
+    if let Err(err) = move_dir_into_place(&tmp_dir, &plugin_dir) {
+        let _ = fs::rename(&backup_dir, &plugin_dir);
+        return Err(err);
+    }
+
+    let now = now_unix_ms();
+    if let Err(err) = write_install_meta(
+        &plugin_dir,
+        &PluginInstallMeta {
+            source: meta.source.clone(),
+            installed_at: meta.installed_at,
+            updated_at: now,
+        },
+    ) {
+        let _ = fs::remove_dir_all(&plugin_dir);
+        let _ = fs::rename(&backup_dir, &plugin_dir);
+        return Err(err);
+    }
+
+    let _ = fs::remove_dir_all(&backup_dir);
+
+    let entry_path = plugin_dir.join(&entry_file);
+    Ok(DiscoveredPlugin {
+        id,
+        manifest,
+        entry_path: entry_path.to_string_lossy().to_string(),
+        dir_path: plugin_dir.to_string_lossy().to_string(),
+        scope,
+        managed: true,
+        source: Some(meta.source),
     })
 }
 
@@ -593,7 +787,7 @@ fn collect_discovered(
         } else {
             Some(spec.id.trim())
         };
-        scan_plugin_dir(&candidate, "workspace", id_hint, &mut found);
+        scan_plugin_dir(&candidate, "workspace", false, id_hint, &mut found);
     }
     found
 }
@@ -627,6 +821,7 @@ pub fn plugins_start_watch(
             }
 
             let current = collect_discovered(&app, &app_state, &workspace_path);
+            last_mtimes.retain(|id, _| current.contains_key(id));
             for (id, plugin) in current {
                 let manifest_mtime =
                     file_mtime(&PathBuf::from(&plugin.dir_path).join("manifest.json"));
@@ -667,5 +862,38 @@ mod tests {
             ("https://example.com/plugin.git".into(), Some("main".into()))
         );
         assert!(parse_plugin_git_source("github:invalid").is_err());
+    }
+
+    #[test]
+    fn resolves_managed_plugin_dir_and_rejects_traversal() {
+        let root = std::env::temp_dir().join(format!("att-plugins-test-{}", uuid::Uuid::new_v4()));
+        let plugin_dir = root.join("demo-plugin");
+        fs::create_dir_all(&plugin_dir).unwrap();
+
+        let resolved = resolve_managed_plugin_dir(&root, "demo-plugin").unwrap();
+        assert_eq!(resolved, fs::canonicalize(&plugin_dir).unwrap());
+        assert!(resolve_managed_plugin_dir(&root, "../escape").is_err());
+        assert!(resolve_managed_plugin_dir(&root, "missing-plugin").is_err());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn roundtrips_install_metadata() {
+        let root = std::env::temp_dir().join(format!("att-meta-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&root).unwrap();
+
+        let meta = PluginInstallMeta {
+            source: "github:acme/att-plugin-demo".to_string(),
+            installed_at: 1000,
+            updated_at: 2000,
+        };
+        write_install_meta(&root, &meta).unwrap();
+        let loaded = read_install_meta(&root).unwrap();
+        assert_eq!(loaded.source, meta.source);
+        assert_eq!(loaded.installed_at, 1000);
+        assert_eq!(loaded.updated_at, 2000);
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

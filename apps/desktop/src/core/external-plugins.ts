@@ -9,6 +9,8 @@ export interface DiscoveredPlugin {
   entryPath: string;
   dirPath: string;
   scope: "user" | "workspace";
+  managed: boolean;
+  source?: string;
 }
 
 interface SharedRuntimeBridge {
