@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --runExternalCode --noEmit && vite build",
+    "dev": "bun --filter @all-the-things/plugin-sdk build && vite",
+    "build": "bun --filter @all-the-things/plugin-sdk build && tsc --runExternalCode --noEmit && vite build",
     "typecheck": "tsc --runExternalCode --noEmit",
     "preview": "vite preview",
     "tauri": "tauri"

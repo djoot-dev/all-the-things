@@ -2,7 +2,7 @@
 
 # Interface: SidecarHandle
 
-Defined in: [host-api.ts:191](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L191)
+Defined in: [host-api.ts:191](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L191)
 
 Handle for a newline-delimited JSON-RPC 2.0 sidecar process over stdio.
 
@@ -10,7 +10,7 @@ Handle for a newline-delimited JSON-RPC 2.0 sidecar process over stdio.
 
 | Property | Modifier | Type | Defined in |
 | ------ | ------ | ------ | ------ |
-| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:192](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L192) |
+| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:192](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L192) |
 
 ## Methods
 
@@ -24,7 +24,7 @@ request<T>(
 ): Promise<T>;
 ```
 
-Defined in: [host-api.ts:193](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L193)
+Defined in: [host-api.ts:193](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L193)
 
 #### Type Parameters
 
@@ -52,7 +52,7 @@ Defined in: [host-api.ts:193](https://github.com/djoot-dev/all-the-things/blob/8
 notify(method, params?): Promise<void>;
 ```
 
-Defined in: [host-api.ts:194](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L194)
+Defined in: [host-api.ts:194](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L194)
 
 #### Parameters
 
@@ -73,7 +73,7 @@ Defined in: [host-api.ts:194](https://github.com/djoot-dev/all-the-things/blob/8
 onNotification(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:195](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L195)
+Defined in: [host-api.ts:195](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L195)
 
 #### Parameters
 
@@ -93,7 +93,7 @@ Defined in: [host-api.ts:195](https://github.com/djoot-dev/all-the-things/blob/8
 onExit(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:196](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L196)
+Defined in: [host-api.ts:196](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L196)
 
 #### Parameters
 
@@ -113,7 +113,7 @@ Defined in: [host-api.ts:196](https://github.com/djoot-dev/all-the-things/blob/8
 stop(): Promise<void>;
 ```
 
-Defined in: [host-api.ts:197](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L197)
+Defined in: [host-api.ts:197](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L197)
 
 #### Returns
 

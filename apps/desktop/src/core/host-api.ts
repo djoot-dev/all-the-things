@@ -5,6 +5,7 @@ import type {
   Capability,
   DeclarativeViewState,
   FsDirEntry,
+  FsWatchEvent,
   HomeCardState,
   HostAPI,
   NotifyOptions,
@@ -59,6 +60,7 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
   const activePtys = new Map<string, PtySession>();
   const activePtyInfos = new Map<string, PtySessionInfo>();
   const activeSidecars = new Set<string>();
+  const activeWatches = new Set<string>();
   const track = <T extends Unsubscribe>(unsub: T): T => {
     disposables.push(unsub);
     return unsub;
@@ -341,9 +343,58 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         if (!isTauri()) throw new Error("Filesystem access requires the Tauri desktop runtime.");
         return invoke<FsDirEntry[]>("fs_read_dir", { path });
       },
-      watch() {
+      watch(path: string, cb: (event: FsWatchEvent) => void) {
         assertCapability(manifest, "fs");
-        return track(() => {});
+        if (!isTauri()) {
+          return track(() => {});
+        }
+
+        let watchId: string | undefined;
+        let unlisten: Unsubscribe | undefined;
+        let disposed = false;
+
+        const cleanup = () => {
+          if (disposed) return;
+          disposed = true;
+          unlisten?.();
+          unlisten = undefined;
+          if (watchId) {
+            const idToStop = watchId;
+            watchId = undefined;
+            activeWatches.delete(idToStop);
+            void invoke("fs_unwatch", { id: idToStop }).catch(() => {});
+          }
+        };
+
+        void (async () => {
+          try {
+            const fn = await listen<{ id: string; path: string; kind: FsWatchEvent["kind"] }>(
+              "fs:watch",
+              (e) => {
+                if (watchId && e.payload.id === watchId) {
+                  cb({ path: e.payload.path, kind: e.payload.kind });
+                }
+              },
+            );
+            if (disposed) {
+              fn();
+              return;
+            }
+            unlisten = fn;
+
+            const id = await invoke<string>("fs_watch", { pluginId, path });
+            if (disposed) {
+              await invoke("fs_unwatch", { id }).catch(() => {});
+              return;
+            }
+            watchId = id;
+            activeWatches.add(id);
+          } catch (err) {
+            console.error(`[HostAPI] fs.watch failed for "${path}"`, err);
+          }
+        })();
+
+        return track(cleanup);
       },
     },
 
@@ -424,15 +475,23 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
     },
 
     secrets: {
-      async get() {
+      async get(key: string) {
         assertCapability(manifest, "secrets");
-        return null;
+        if (!isTauri()) return null;
+        const val = await invoke<string | null>("secrets_get", { pluginId, key });
+        return val ?? null;
       },
-      async set() {
+      async set(key: string, value: string) {
         assertCapability(manifest, "secrets");
+        if (!isTauri()) {
+          throw new Error("Secrets storage requires the Tauri desktop runtime.");
+        }
+        await invoke("secrets_set", { pluginId, key, value });
       },
-      async delete() {
+      async delete(key: string) {
         assertCapability(manifest, "secrets");
+        if (!isTauri()) return;
+        await invoke("secrets_delete", { pluginId, key });
       },
     },
 
@@ -501,6 +560,12 @@ export function createScopedHost(manifest: PluginManifest, ctx: HostContext): Sc
         }
       }
       activeSidecars.clear();
+      for (const id of activeWatches) {
+        if (isTauri()) {
+          await invoke("fs_unwatch", { id }).catch(() => {});
+        }
+      }
+      activeWatches.clear();
       while (disposables.length > 0) {
         const fn = disposables.pop();
         try {

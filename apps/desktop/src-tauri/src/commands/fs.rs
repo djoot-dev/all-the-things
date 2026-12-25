@@ -1,6 +1,9 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
+use tauri::{AppHandle, State};
+
+use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,4 +56,19 @@ pub fn fs_read_dir(path: String) -> Result<Vec<FsDirEntry>, String> {
             .then_with(|| a.name.cmp(&b.name))
     });
     Ok(entries)
+}
+
+#[tauri::command]
+pub fn fs_watch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    plugin_id: String,
+    path: String,
+) -> Result<String, String> {
+    state.watcher.watch(app, plugin_id, path)
+}
+
+#[tauri::command]
+pub fn fs_unwatch(state: State<'_, AppState>, id: String) {
+    state.watcher.unwatch(&id);
 }

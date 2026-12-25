@@ -2,12 +2,12 @@
 
 # Interface: NotifyOptions
 
-Defined in: [host-api.ts:83](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L83)
+Defined in: [host-api.ts:83](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L83)
 
 ## Properties
 
 | Property | Type | Defined in |
 | ------ | ------ | ------ |
-| <a id="property-level"></a> `level` | `"info"` \| `"warn"` \| `"error"` | [host-api.ts:84](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L84) |
-| <a id="property-title"></a> `title` | `string` | [host-api.ts:85](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L85) |
-| <a id="property-body"></a> `body?` | `string` | [host-api.ts:86](https://github.com/djoot-dev/all-the-things/blob/8d032b5e9f99dc34db4c4e85fc58d13d8cb5b81c/packages/plugin-sdk/src/host-api.ts#L86) |
+| <a id="property-level"></a> `level` | `"info"` \| `"warn"` \| `"error"` | [host-api.ts:84](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L84) |
+| <a id="property-title"></a> `title` | `string` | [host-api.ts:85](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L85) |
+| <a id="property-body"></a> `body?` | `string` | [host-api.ts:86](https://github.com/djoot-dev/all-the-things/blob/c6ed1f347907dcfb88621fbc6795d7ae837845be/packages/plugin-sdk/src/host-api.ts#L86) |

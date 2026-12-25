@@ -1,4 +1,4 @@
-import type { HostAPI } from "./host-api";
+import type { HostAPI } from "./host-api.js";
 
 const noop = () => {};
 

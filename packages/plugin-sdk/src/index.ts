@@ -4,7 +4,7 @@ export type {
   PluginManifest,
   PluginSidebarContribution,
   SidecarManifestConfig,
-} from "./manifest";
+} from "./manifest.js";
 
 export type {
   DeclarativeCodeSection,
@@ -38,9 +38,9 @@ export type {
   StatusTone,
   Unsubscribe,
   WorkspaceInfo,
-} from "./host-api";
+} from "./host-api.js";
 
-export { definePlugin } from "./helpers";
-export { HOST_KEY, useHost, usePluginConfig, type PluginConfigState } from "./vue";
-export { resolvePath, stripAnsi } from "./utils";
-export { createMockHost } from "./testing";
+export { definePlugin } from "./helpers.js";
+export { HOST_KEY, useHost, usePluginConfig, type PluginConfigState } from "./vue.js";
+export { resolvePath, stripAnsi } from "./utils.js";
+export { createMockHost } from "./testing.js";

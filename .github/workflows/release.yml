@@ -194,3 +194,61 @@ jobs:
             spctl --assess --type execute --verbose=4 "$APP_PATH"
             xcrun stapler validate "$APP_PATH"
           fi
+
+  publish-sdk:
+    name: Publish @all-the-things/plugin-sdk
+    needs: create-release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Verify SDK version matches tag
+        id: version
+        run: |
+          SDK_VERSION=$(jq -r '.version' packages/plugin-sdk/package.json)
+          EXPECTED_TAG="v${SDK_VERSION}"
+          TAG="${{ needs.create-release.outputs.tag_name }}"
+          if [ "$TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::Git tag '$TAG' does not match packages/plugin-sdk/package.json version '$SDK_VERSION' (expected '$EXPECTED_TAG')."
+            exit 1
+          fi
+          echo "sdk_version=${SDK_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check if version is already published
+        id: check
+        run: |
+          if npm view "@all-the-things/plugin-sdk@${{ steps.version.outputs.sdk_version }}" version >/dev/null 2>&1; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "@all-the-things/plugin-sdk@${{ steps.version.outputs.sdk_version }} is already published; skipping."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check.outputs.already_published != 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Build and typecheck SDK
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          bun --filter @all-the-things/plugin-sdk build
+          bun --filter @all-the-things/plugin-sdk typecheck
+
+      - name: Publish to npm
+        if: steps.check.outputs.already_published != 'true'
+        working-directory: packages/plugin-sdk
+        run: npm publish --provenance --access public

@@ -1,15 +1,49 @@
 {
   "name": "@all-the-things/plugin-sdk",
   "version": "0.2.0",
-  "private": true,
+  "description": "Plugin SDK, TypeScript types, Vue helpers, and test mocks for All the Things desktop dev hub.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/djoot-dev/all-the-things.git",
+    "directory": "packages/plugin-sdk"
+  },
+  "homepage": "https://github.com/djoot-dev/all-the-things#readme",
+  "bugs": {
+    "url": "https://github.com/djoot-dev/all-the-things/issues"
+  },
+  "keywords": [
+    "all-the-things",
+    "plugin-sdk",
+    "dev-hub",
+    "tauri",
+    "vue",
+    "typescript"
+  ],
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {

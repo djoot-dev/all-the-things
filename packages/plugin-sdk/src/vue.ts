@@ -1,5 +1,5 @@
 import { inject, ref, onScopeDispose, type InjectionKey, type Ref } from "vue";
-import type { HostAPI } from "./host-api";
+import type { HostAPI } from "./host-api.js";
 
 /** Injection key provided by the host shell around every mounted plugin component. */
 export const HOST_KEY: InjectionKey<HostAPI> = Symbol("all-the-things-host");

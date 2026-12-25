@@ -10,12 +10,13 @@
     "docs"
   ],
   "scripts": {
-    "dev": "bun --filter @all-the-things/desktop dev",
+    "dev": "bun run build:sdk && bun --filter @all-the-things/desktop dev",
     "tauri": "bun --filter @all-the-things/desktop tauri",
-    "tauri:dev": "bun --filter @all-the-things/desktop tauri dev",
-    "tauri:build": "bun --filter @all-the-things/desktop tauri build",
-    "build": "bun --filter @all-the-things/desktop build",
-    "typecheck": "bun --filter '*' typecheck",
+    "tauri:dev": "bun run build:sdk && bun --filter @all-the-things/desktop tauri dev",
+    "tauri:build": "bun run build:sdk && bun --filter @all-the-things/desktop tauri build",
+    "build": "bun run build:sdk && bun --filter @all-the-things/desktop build",
+    "build:sdk": "bun --filter @all-the-things/plugin-sdk build",
+    "typecheck": "bun run build:sdk && bun --filter '*' typecheck",
     "new-plugin": "bun scripts/new-plugin.ts",
     "docs:dev": "bun --filter @all-the-things/docs dev",
     "docs:build": "bun --filter @all-the-things/docs build",

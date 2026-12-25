@@ -9,6 +9,7 @@ use core::config_store::ConfigStore;
 use core::process_manager::ProcessManager;
 use core::pty_manager::PtyManager;
 use core::sidecar_manager::SidecarManager;
+use core::watcher::FsWatcherManager;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -16,6 +17,7 @@ pub struct AppState {
     pub ptys: Arc<PtyManager>,
     pub sidecars: Arc<SidecarManager>,
     pub config: Arc<ConfigStore>,
+    pub watcher: Arc<FsWatcherManager>,
 }
 
 pub fn run() {
@@ -24,6 +26,7 @@ pub fn run() {
         ptys: Arc::new(PtyManager::new()),
         sidecars: Arc::new(SidecarManager::new()),
         config: Arc::new(ConfigStore::new()),
+        watcher: Arc::new(FsWatcherManager::new()),
     };
 
     let shutdown_state = state.clone();
@@ -49,6 +52,8 @@ pub fn run() {
             commands::fs::fs_write_text,
             commands::fs::fs_exists,
             commands::fs::fs_read_dir,
+            commands::fs::fs_watch,
+            commands::fs::fs_unwatch,
             commands::net::net_is_port_open,
             commands::net::net_find_free_port,
             commands::config::config_load,
@@ -70,11 +75,15 @@ pub fn run() {
             commands::sidecar::sidecar_request,
             commands::sidecar::sidecar_notify,
             commands::sidecar::sidecar_stop,
+            commands::secrets::secrets_get,
+            commands::secrets::secrets_set,
+            commands::secrets::secrets_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while building All the Things")
         .run(move |_app, event| {
             if let RunEvent::ExitRequested { .. } = event {
+                shutdown_state.watcher.unwatch_all();
                 shutdown_state.ptys.kill_all();
                 shutdown_state.processes.kill_all();
                 shutdown_state.sidecars.kill_all();
