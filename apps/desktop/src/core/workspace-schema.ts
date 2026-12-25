@@ -77,6 +77,23 @@ export function buildWorkspaceJsonSchema(manifests: PluginManifest[]): Record<st
           },
         },
       },
+      pluginRegistries: {
+        type: "array",
+        description:
+          "Optional custom or private plugin directory JSON feeds (HTTPS URLs or local JSON paths).",
+        items: {
+          type: "object",
+          required: ["url"],
+          additionalProperties: false,
+          properties: {
+            name: { type: "string", description: "Optional display name for the registry." },
+            url: {
+              type: "string",
+              description: "HTTPS URL or local path to a plugins.json catalog.",
+            },
+          },
+        },
+      },
       plugins: {
         type: "object",
         description: "Per-plugin configuration sections keyed by plugin ID.",

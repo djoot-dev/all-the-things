@@ -48,9 +48,16 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
         workspacePath: info.cwd,
       });
       shell.applyLoadedWorkspace(cfg);
+      if (cfg.isFirstRun && !shell.hasCompletedOnboarding()) {
+        shell.startFirstRunOnboarding();
+      } else if (cfg.isFirstRun === false) {
+        shell.markOnboardingCompleted();
+      }
     } catch (err) {
       console.warn("[runtime] failed to load initial workspace config", err);
     }
+  } else if (!shell.hasCompletedOnboarding()) {
+    shell.startFirstRunOnboarding();
   }
 
   const registry: PluginRegistry = new PluginRegistry(
@@ -77,15 +84,17 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
   );
 
   const builtInIds = new Set(plugins.map((p) => p.manifest.id));
+  shell.builtInPluginIds = Array.from(builtInIds);
   const discoveredExternal = isTauri()
     ? (await discoverExternalPlugins(shell.workspace.path)).filter((d) => !builtInIds.has(d.id))
     : [];
 
+  const deferActivation = shell.onboardingIsFirstRun;
   const disabledSet = new Set(shell.disabledPlugins);
   const loadedExternalPlugins: DevHubPlugin[] = [];
 
   for (const discovered of discoveredExternal) {
-    const isDisabled = disabledSet.has(discovered.id);
+    const isDisabled = deferActivation || disabledSet.has(discovered.id);
     if (!isDisabled && !isExternalPluginTrusted(discovered)) {
       const placeholder: DevHubPlugin = {
         manifest: discovered.manifest,
@@ -117,7 +126,9 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
 
   await Promise.all(
     plugins.map((plugin) =>
-      registry.register(plugin, { disabled: disabledSet.has(plugin.manifest.id) }),
+      registry.register(plugin, {
+        disabled: deferActivation || disabledSet.has(plugin.manifest.id),
+      }),
     ),
   );
 
@@ -158,6 +169,13 @@ export async function createAppRuntime(plugins: DevHubPlugin[]): Promise<AppRunt
     pluginId: "workspace",
     title: "Workspace: Generate YAML Schema",
     handler: () => syncWorkspaceSchema(true),
+  });
+
+  commands.register({
+    id: "setup:onboarding",
+    pluginId: "setup",
+    title: "Setup: Run Onboarding Wizard",
+    handler: () => shell.openOnboarding(),
   });
 
   // Watch external plugin directories for edits and hot-reload in place.

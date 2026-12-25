@@ -736,6 +736,102 @@ pub async fn plugins_update(
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RegistryPluginEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    #[serde(default)]
+    pub official: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginRegistryDocument {
+    #[serde(default = "default_registry_schema_version", rename = "schemaVersion")]
+    pub schema_version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub plugins: Vec<RegistryPluginEntry>,
+}
+
+fn default_registry_schema_version() -> u32 {
+    1
+}
+
+fn parse_registry_document(raw: &str) -> Result<PluginRegistryDocument, String> {
+    let mut doc: PluginRegistryDocument = serde_json::from_str(raw)
+        .map_err(|e| format!("Invalid plugin registry JSON: {}", e))?;
+    doc.plugins.retain(|entry| {
+        is_valid_plugin_id(entry.id.trim())
+            && !entry.name.trim().is_empty()
+            && parse_plugin_git_source(&entry.source).is_ok()
+    });
+    Ok(doc)
+}
+
+/// Fetches a plugin directory catalog (`plugins.json`) from an HTTP(S) URL or local file path.
+#[tauri::command]
+pub async fn plugins_fetch_registry(
+    url: String,
+    workspace_path: Option<String>,
+) -> Result<PluginRegistryDocument, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("Registry URL cannot be empty.".to_string());
+    }
+
+    let raw = if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .user_agent("all-the-things")
+            .build()
+            .map_err(|e| format!("failed to initialize HTTP client: {}", e))?;
+        let resp = client
+            .get(trimmed)
+            .send()
+            .await
+            .map_err(|e| format!("failed to fetch '{}': {}", trimmed, e))?;
+        if !resp.status().is_success() {
+            return Err(format!(
+                "registry '{}' returned HTTP {}",
+                trimmed,
+                resp.status().as_u16()
+            ));
+        }
+        resp.text()
+            .await
+            .map_err(|e| format!("failed to read response from '{}': {}", trimmed, e))?
+    } else {
+        let path_str = trimmed.strip_prefix("file://").unwrap_or(trimmed);
+        let candidate = Path::new(path_str);
+        let resolved = if candidate.is_absolute() {
+            candidate.to_path_buf()
+        } else if let Some(ref ws) = workspace_path {
+            PathBuf::from(ws).join(candidate)
+        } else {
+            candidate.to_path_buf()
+        };
+        fs::read_to_string(&resolved)
+            .map_err(|e| format!("failed to read registry file '{}': {}", resolved.display(), e))?
+    };
+
+    parse_registry_document(&raw)
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
@@ -895,5 +991,51 @@ mod tests {
         assert_eq!(loaded.updated_at, 2000);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn parses_registry_document_and_filters_invalid_entries() {
+        let raw = r#"{
+            "schemaVersion": 1,
+            "name": "Test Registry",
+            "plugins": [
+                {
+                    "id": "env-manager",
+                    "name": "Env Manager",
+                    "version": "0.1.0",
+                    "description": "Manage env files",
+                    "author": "djoot-dev",
+                    "source": "github:djoot-dev/att-plugin-env-manager@v0.1.0",
+                    "tags": ["env"],
+                    "capabilities": ["fs", "secrets", "ui"],
+                    "official": true
+                },
+                {
+                    "id": "branch-plugin",
+                    "name": "Branch Plugin",
+                    "version": "0.2.0",
+                    "source": "github:acme/att-plugin-branch"
+                },
+                {
+                    "id": "../bad-id",
+                    "name": "Bad",
+                    "version": "0.1.0",
+                    "source": "github:acme/bad"
+                },
+                {
+                    "id": "bad-source",
+                    "name": "Bad Source",
+                    "version": "0.1.0",
+                    "source": "ftp://invalid.example/plugin"
+                }
+            ]
+        }"#;
+
+        let doc = parse_registry_document(raw).unwrap();
+        assert_eq!(doc.schema_version, 1);
+        assert_eq!(doc.name.as_deref(), Some("Test Registry"));
+        assert_eq!(doc.plugins.len(), 2);
+        assert_eq!(doc.plugins[0].id, "env-manager");
+        assert_eq!(doc.plugins[1].id, "branch-plugin");
     }
 }

@@ -18,6 +18,13 @@ pub struct PluginSourceSpec {
     pub source: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PluginRegistrySpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceConfig {
     pub workspace: WorkspaceMeta,
@@ -27,6 +34,8 @@ pub struct WorkspaceConfig {
     pub disabled_plugins: Vec<String>,
     #[serde(default, rename = "pluginSources", skip_serializing_if = "Vec::is_empty")]
     pub plugin_sources: Vec<PluginSourceSpec>,
+    #[serde(default, rename = "pluginRegistries", skip_serializing_if = "Vec::is_empty")]
+    pub plugin_registries: Vec<PluginRegistrySpec>,
     #[serde(default)]
     pub plugins: HashMap<String, Value>,
 }
@@ -41,6 +50,8 @@ struct LocalOverrideConfig {
     pub disabled_plugins: Vec<String>,
     #[serde(default, rename = "pluginSources", skip_serializing_if = "Vec::is_empty")]
     pub plugin_sources: Vec<PluginSourceSpec>,
+    #[serde(default, rename = "pluginRegistries", skip_serializing_if = "Vec::is_empty")]
+    pub plugin_registries: Vec<PluginRegistrySpec>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub plugins: HashMap<String, Value>,
 }
@@ -94,11 +105,12 @@ impl ConfigStore {
 
     /// Initializes the workspace registry from `app_config_dir/workspaces.json` (seeding a
     /// default workspace on first run) and loads the active workspace configuration.
+    /// Returns `(root, config, registry, is_first_run)`.
     pub fn init_and_load(
         &self,
         launch_cwd: &str,
         app_config_dir: Option<&Path>,
-    ) -> Result<(PathBuf, WorkspaceConfig, WorkspaceRegistry), String> {
+    ) -> Result<(PathBuf, WorkspaceConfig, WorkspaceRegistry, bool), String> {
         let mut reg = if let Some(dir) = app_config_dir {
             *self.app_config_dir.lock().unwrap() = Some(dir.to_path_buf());
             let reg_path = dir.join("workspaces.json");
@@ -114,7 +126,8 @@ impl ConfigStore {
             WorkspaceRegistry::default()
         };
 
-        if reg.workspaces.is_empty() {
+        let is_first_run = reg.workspaces.is_empty();
+        if is_first_run {
             let start = PathBuf::from(launch_cwd);
             let default_entry = if let Some(repo_root) = find_workspace_root(&start) {
                 let yaml_path = repo_root.join("all-the-things.yaml");
@@ -165,7 +178,7 @@ impl ConfigStore {
 
         let (root, cfg) = self.load_file(Path::new(&active_entry.config_path), &active_entry.name)?;
         *self.registry.lock().unwrap() = reg.clone();
-        Ok((root, cfg, reg))
+        Ok((root, cfg, reg, is_first_run))
     }
 
     pub fn list_workspaces(&self) -> WorkspaceRegistry {
@@ -278,6 +291,7 @@ impl ConfigStore {
                 enabled_plugins: Vec::new(),
                 disabled_plugins: Vec::new(),
                 plugin_sources: Vec::new(),
+                plugin_registries: Vec::new(),
                 plugins: HashMap::new(),
             }
         };
@@ -302,6 +316,9 @@ impl ConfigStore {
         };
         for spec in &mut cfg.plugin_sources {
             spec.source = interpolate_string(&spec.source, &ctx);
+        }
+        for reg in &mut cfg.plugin_registries {
+            reg.url = interpolate_string(&reg.url, &ctx);
         }
         for value in cfg.plugins.values_mut() {
             let taken = std::mem::take(value);
@@ -340,11 +357,27 @@ impl ConfigStore {
     }
 
     pub fn set_plugin_enabled(&self, plugin_id: &str, enabled: bool) -> Result<Vec<String>, String> {
-        let mut cfg = self.config.lock().unwrap();
         if enabled {
+            self.set_plugins_enabled(&[plugin_id.to_string()], &[])
+        } else {
+            self.set_plugins_enabled(&[], &[plugin_id.to_string()])
+        }
+    }
+
+    /// Batch-updates enabled/disabled plugin states and persists them to the local override file.
+    pub fn set_plugins_enabled(
+        &self,
+        enabled_ids: &[String],
+        disabled_ids: &[String],
+    ) -> Result<Vec<String>, String> {
+        let mut cfg = self.config.lock().unwrap();
+        for plugin_id in enabled_ids {
             cfg.disabled_plugins.retain(|id| id != plugin_id);
-        } else if !cfg.disabled_plugins.iter().any(|id| id == plugin_id) {
-            cfg.disabled_plugins.push(plugin_id.to_string());
+        }
+        for plugin_id in disabled_ids {
+            if !cfg.disabled_plugins.iter().any(|id| id == plugin_id) {
+                cfg.disabled_plugins.push(plugin_id.clone());
+            }
         }
         let updated = cfg.disabled_plugins.clone();
         let active_path = self.active_file.lock().unwrap().clone();
@@ -369,17 +402,18 @@ impl ConfigStore {
                 LocalOverrideConfig::default()
             };
 
-            if enabled {
+            for plugin_id in enabled_ids {
                 local_cfg.disabled_plugins.retain(|id| id != plugin_id);
                 if base_disabled.iter().any(|id| id == plugin_id)
                     && !local_cfg.enabled_plugins.iter().any(|id| id == plugin_id)
                 {
-                    local_cfg.enabled_plugins.push(plugin_id.to_string());
+                    local_cfg.enabled_plugins.push(plugin_id.clone());
                 }
-            } else {
+            }
+            for plugin_id in disabled_ids {
                 local_cfg.enabled_plugins.retain(|id| id != plugin_id);
                 if !local_cfg.disabled_plugins.iter().any(|id| id == plugin_id) {
-                    local_cfg.disabled_plugins.push(plugin_id.to_string());
+                    local_cfg.disabled_plugins.push(plugin_id.clone());
                 }
             }
 
@@ -511,6 +545,15 @@ fn merge_workspace_config(base: &mut WorkspaceConfig, local: LocalOverrideConfig
             existing.source = spec.source;
         } else {
             base.plugin_sources.push(spec);
+        }
+    }
+    for reg in local.plugin_registries {
+        if let Some(existing) = base.plugin_registries.iter_mut().find(|r| r.url == reg.url) {
+            if reg.name.is_some() {
+                existing.name = reg.name;
+            }
+        } else {
+            base.plugin_registries.push(reg);
         }
     }
     for (plugin_id, overlay) in local.plugins {
@@ -826,6 +869,10 @@ mod tests {
                 id: "team-links".into(),
                 source: "./tools/team-links".into(),
             }],
+            plugin_registries: vec![PluginRegistrySpec {
+                name: Some("Team".into()),
+                url: "https://internal.example/plugins.json".into(),
+            }],
             plugins: HashMap::from([("services".into(), json!({ "groups": [] }))]),
         };
         let local = LocalOverrideConfig {
@@ -839,6 +886,10 @@ mod tests {
                 id: "my-tool".into(),
                 source: "github:me/att-my-tool@v1.0.0".into(),
             }],
+            plugin_registries: vec![PluginRegistrySpec {
+                name: Some("Personal".into()),
+                url: "https://me.example/plugins.json".into(),
+            }],
             plugins: HashMap::from([("ports".into(), json!({ "pollMs": 2000 }))]),
         };
 
@@ -848,6 +899,7 @@ mod tests {
         assert_eq!(base.enabled_plugins, vec!["services", "docker", "ports"]);
         assert_eq!(base.disabled_plugins, vec!["git"]);
         assert_eq!(base.plugin_sources.len(), 2);
+        assert_eq!(base.plugin_registries.len(), 2);
         assert!(base.plugins.contains_key("services"));
         assert_eq!(base.plugins["ports"]["pollMs"], 2000);
     }
@@ -935,6 +987,56 @@ mod tests {
         assert_eq!(resolved["command"], "dev.cmd");
         assert_eq!(resolved["args"][0], "--win");
         assert!(resolved.get("$platform").is_none());
+    }
+
+    #[test]
+    fn init_and_load_reports_first_run_only_once_and_batch_disables_plugins() {
+        let dir = std::env::temp_dir().join(format!(
+            "att-first-run-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let app_dir = dir.join("app-config");
+        let launch_dir = dir.join("launch");
+        fs::create_dir_all(&app_dir).unwrap();
+        fs::create_dir_all(&launch_dir).unwrap();
+
+        let store = ConfigStore::new();
+        let (_, _, _, first_run) = store
+            .init_and_load(&launch_dir.to_string_lossy(), Some(&app_dir))
+            .unwrap();
+        assert!(first_run);
+
+        let disabled = store
+            .set_plugins_enabled(
+                &["terminals".to_string()],
+                &[
+                    "services".to_string(),
+                    "docker".to_string(),
+                    "git".to_string(),
+                ],
+            )
+            .unwrap();
+        assert!(!disabled.contains(&"terminals".to_string()));
+        assert!(disabled.contains(&"services".to_string()));
+        assert!(disabled.contains(&"docker".to_string()));
+        assert!(disabled.contains(&"git".to_string()));
+
+        // Second launch against the same app_config_dir is no longer a first run
+        // and preserves the batch-disabled plugins.
+        let store2 = ConfigStore::new();
+        let (_, cfg2, _, second_run) = store2
+            .init_and_load(&launch_dir.to_string_lossy(), Some(&app_dir))
+            .unwrap();
+        assert!(!second_run);
+        assert!(cfg2.disabled_plugins.contains(&"services".to_string()));
+        assert!(cfg2.disabled_plugins.contains(&"docker".to_string()));
+        assert!(cfg2.disabled_plugins.contains(&"git".to_string()));
+        assert!(!cfg2.disabled_plugins.contains(&"terminals".to_string()));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

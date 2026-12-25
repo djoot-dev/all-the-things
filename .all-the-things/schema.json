@@ -33,6 +33,27 @@
       },
       "type": "array"
     },
+    "pluginRegistries": {
+      "description": "Optional custom or private plugin directory JSON feeds (HTTPS URLs or local JSON paths).",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Optional display name for the registry.",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTPS URL or local path to a plugins.json catalog.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
     "pluginSources": {
       "description": "Declarative external plugin sources (local paths relative to workspace root, github:owner/repo[@ref], or HTTPS URLs).",
       "items": {

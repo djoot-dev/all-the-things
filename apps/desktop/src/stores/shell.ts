@@ -3,6 +3,15 @@ import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { NotifyOptions, WorkspaceInfo } from "@djoot-dev/all-the-things-sdk";
 import type { DiscoveredPlugin } from "../core/external-plugins";
+import {
+  buildEffectiveRegistries,
+  fetchPluginCatalog,
+  loadUserPluginRegistries,
+  saveUserPluginRegistries,
+  type CatalogPluginEntry,
+  type PluginRegistrySource,
+  type RegistryFetchError,
+} from "../core/plugin-catalog";
 
 export type AppTheme = "obsidian" | "phosphor" | "paper" | "cobalt" | "sage";
 export type SettingsSection = "appearance" | "workspace" | "plugins" | "shortcuts" | "updates";
@@ -79,6 +88,11 @@ export interface PluginSourceSpec {
   source: string;
 }
 
+export interface PluginRegistrySpec {
+  name?: string;
+  url: string;
+}
+
 export interface PendingTrustPlugin {
   discovered: DiscoveredPlugin;
   onApprove: () => Promise<void>;
@@ -91,13 +105,16 @@ export interface LoadedWorkspacePayload {
   enabledPlugins?: string[];
   disabledPlugins?: string[];
   pluginSources?: PluginSourceSpec[];
+  pluginRegistries?: PluginRegistrySpec[];
   plugins: Record<string, unknown>;
   registry: WorkspaceRegistry;
+  isFirstRun?: boolean;
 }
 
 const THEME_STORAGE_KEY = "att:theme";
 const SIDEBAR_STORAGE_KEY = "att:sidebar-expanded";
 const PLUGIN_ORDER_STORAGE_KEY = "att:plugin-order";
+const ONBOARDING_STORAGE_KEY = "att:onboarding-completed";
 
 function loadPluginOrder(): string[] {
   try {
@@ -121,6 +138,9 @@ export const useShellStore = defineStore("shell", () => {
   const addPluginModalOpen = ref(false);
   const settingsOpen = ref(false);
   const settingsSection = ref<SettingsSection>("appearance");
+  const onboardingOpen = ref(false);
+  const onboardingIsFirstRun = ref(false);
+  const builtInPluginIds = ref<string[]>([]);
   const toasts = ref<ToastMessage[]>([]);
   const workspace = ref<WorkspaceInfo>({
     name: "default-workspace",
@@ -131,6 +151,12 @@ export const useShellStore = defineStore("shell", () => {
   const activeWorkspaceId = ref("default");
   const disabledPlugins = ref<string[]>([]);
   const pluginSources = ref<PluginSourceSpec[]>([]);
+  const workspacePluginRegistries = ref<PluginRegistrySpec[]>([]);
+  const userPluginRegistries = ref<PluginRegistrySource[]>(loadUserPluginRegistries());
+  const catalogPlugins = ref<CatalogPluginEntry[]>([]);
+  const catalogErrors = ref<RegistryFetchError[]>([]);
+  const catalogLoading = ref(false);
+  const catalogLoaded = ref(false);
   const missingPluginSources = ref<PluginSourceSpec[]>([]);
   const pendingTrustPlugins = ref<PendingTrustPlugin[]>([]);
   const pluginOrder = ref<string[]>(loadPluginOrder());
@@ -162,6 +188,26 @@ export const useShellStore = defineStore("shell", () => {
     settingsOpen.value = true;
   }
 
+  function hasCompletedOnboarding(): boolean {
+    return localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true";
+  }
+
+  function startFirstRunOnboarding() {
+    onboardingIsFirstRun.value = true;
+    onboardingOpen.value = true;
+  }
+
+  function openOnboarding() {
+    onboardingIsFirstRun.value = false;
+    onboardingOpen.value = true;
+  }
+
+  function markOnboardingCompleted() {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, "true");
+    onboardingOpen.value = false;
+    onboardingIsFirstRun.value = false;
+  }
+
   function onThemeChange(cb: (next: string) => void): () => void {
     themeListeners.add(cb);
     return () => themeListeners.delete(cb);
@@ -182,6 +228,7 @@ export const useShellStore = defineStore("shell", () => {
     if (payload.workspace?.name) workspace.value.name = payload.workspace.name;
     disabledPlugins.value = payload.disabledPlugins ?? [];
     pluginSources.value = payload.pluginSources ?? [];
+    workspacePluginRegistries.value = payload.pluginRegistries ?? [];
     workspaces.value = payload.registry.workspaces;
     activeWorkspaceId.value = payload.registry.active;
   }
@@ -256,6 +303,34 @@ export const useShellStore = defineStore("shell", () => {
     }
   }
 
+  async function setPluginsEnabled(
+    enabledIds: string[],
+    disabledIds: string[],
+  ): Promise<boolean> {
+    if (!("__TAURI_INTERNALS__" in window)) {
+      const next = new Set(disabledPlugins.value);
+      for (const id of enabledIds) next.delete(id);
+      for (const id of disabledIds) next.add(id);
+      disabledPlugins.value = Array.from(next);
+      return true;
+    }
+    try {
+      const updated = await invoke<string[]>("config_set_plugins_enabled", {
+        enabledIds,
+        disabledIds,
+      });
+      disabledPlugins.value = updated;
+      return true;
+    } catch (err) {
+      pushToast("shell", {
+        level: "error",
+        title: "Could not update plugin states",
+        body: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
+  }
+
   async function openWorkspaceConfig() {
     if (!("__TAURI_INTERNALS__" in window)) {
       pushToast("shell", {
@@ -312,6 +387,47 @@ export const useShellStore = defineStore("shell", () => {
     return payload;
   }
 
+  function effectivePluginRegistries(): PluginRegistrySource[] {
+    return buildEffectiveRegistries(
+      workspacePluginRegistries.value,
+      userPluginRegistries.value,
+    );
+  }
+
+  async function refreshPluginCatalog(force = false): Promise<void> {
+    if (catalogLoading.value) return;
+    if (catalogLoaded.value && !force) return;
+    catalogLoading.value = true;
+    try {
+      const result = await fetchPluginCatalog(
+        effectivePluginRegistries(),
+        workspace.value.path,
+      );
+      catalogPlugins.value = result.plugins;
+      catalogErrors.value = result.errors;
+      catalogLoaded.value = true;
+    } finally {
+      catalogLoading.value = false;
+    }
+  }
+
+  function addUserPluginRegistry(url: string, name?: string): boolean {
+    const trimmed = url.trim();
+    if (!trimmed) return false;
+    if (effectivePluginRegistries().some((r) => r.url === trimmed)) return false;
+    userPluginRegistries.value = [
+      ...userPluginRegistries.value,
+      { url: trimmed, name: name?.trim() || undefined, origin: "user" },
+    ];
+    saveUserPluginRegistries(userPluginRegistries.value);
+    return true;
+  }
+
+  function removeUserPluginRegistry(url: string): void {
+    userPluginRegistries.value = userPluginRegistries.value.filter((r) => r.url !== url);
+    saveUserPluginRegistries(userPluginRegistries.value);
+  }
+
   applyTheme(initialTheme);
 
   return {
@@ -321,12 +437,21 @@ export const useShellStore = defineStore("shell", () => {
     addPluginModalOpen,
     settingsOpen,
     settingsSection,
+    onboardingOpen,
+    onboardingIsFirstRun,
+    builtInPluginIds,
     toasts,
     workspace,
     workspaces,
     activeWorkspaceId,
     disabledPlugins,
     pluginSources,
+    workspacePluginRegistries,
+    userPluginRegistries,
+    catalogPlugins,
+    catalogErrors,
+    catalogLoading,
+    catalogLoaded,
     missingPluginSources,
     pendingTrustPlugins,
     pluginOrder,
@@ -336,6 +461,10 @@ export const useShellStore = defineStore("shell", () => {
     cycleTheme,
     toggleSidebar,
     openSettings,
+    hasCompletedOnboarding,
+    startFirstRunOnboarding,
+    openOnboarding,
+    markOnboardingCompleted,
     onThemeChange,
     pushToast,
     dismissToast,
@@ -346,8 +475,13 @@ export const useShellStore = defineStore("shell", () => {
     stepPluginOrder,
     resetPluginOrder,
     setPluginEnabled,
+    setPluginsEnabled,
     openWorkspaceConfig,
     switchWorkspace,
     createWorkspace,
+    effectivePluginRegistries,
+    refreshPluginCatalog,
+    addUserPluginRegistry,
+    removeUserPluginRegistry,
   };
 });

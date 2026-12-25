@@ -27,8 +27,12 @@ pub struct LoadedWorkspace {
     pub disabled_plugins: Vec<String>,
     #[serde(rename = "pluginSources")]
     pub plugin_sources: Vec<crate::core::config_store::PluginSourceSpec>,
+    #[serde(rename = "pluginRegistries")]
+    pub plugin_registries: Vec<crate::core::config_store::PluginRegistrySpec>,
     pub plugins: std::collections::HashMap<String, Value>,
     pub registry: WorkspaceRegistry,
+    #[serde(rename = "isFirstRun")]
+    pub is_first_run: bool,
 }
 
 #[tauri::command]
@@ -38,7 +42,7 @@ pub fn config_load(
     workspace_path: String,
 ) -> Result<LoadedWorkspace, String> {
     let fallback_dir = app.path().app_config_dir().ok();
-    let (root, cfg, registry) = state
+    let (root, cfg, registry, is_first_run) = state
         .config
         .init_and_load(&workspace_path, fallback_dir.as_deref())?;
     Ok(LoadedWorkspace {
@@ -47,8 +51,10 @@ pub fn config_load(
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
         plugin_sources: cfg.plugin_sources,
+        plugin_registries: cfg.plugin_registries,
         plugins: cfg.plugins,
         registry,
+        is_first_run,
     })
 }
 
@@ -72,8 +78,10 @@ pub fn workspace_create(
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
         plugin_sources: cfg.plugin_sources,
+        plugin_registries: cfg.plugin_registries,
         plugins: cfg.plugins,
         registry,
+        is_first_run: false,
     })
 }
 
@@ -89,8 +97,10 @@ pub fn workspace_switch(
         enabled_plugins: cfg.enabled_plugins,
         disabled_plugins: cfg.disabled_plugins,
         plugin_sources: cfg.plugin_sources,
+        plugin_registries: cfg.plugin_registries,
         plugins: cfg.plugins,
         registry,
+        is_first_run: false,
     })
 }
 
@@ -111,6 +121,17 @@ pub fn config_set_plugin_enabled(
     enabled: bool,
 ) -> Result<Vec<String>, String> {
     state.config.set_plugin_enabled(&plugin_id, enabled)
+}
+
+#[tauri::command]
+pub fn config_set_plugins_enabled(
+    state: State<'_, AppState>,
+    enabled_ids: Vec<String>,
+    disabled_ids: Vec<String>,
+) -> Result<Vec<String>, String> {
+    state
+        .config
+        .set_plugins_enabled(&enabled_ids, &disabled_ids)
 }
 
 #[tauri::command]

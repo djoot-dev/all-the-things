@@ -19,12 +19,14 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   Trash2,
   X,
 } from "@lucide/vue";
 import { ConfirmButton } from "@all-the-things/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
+import { isNewerVersion, type CatalogPluginEntry } from "../core/plugin-catalog";
 import type { LoadedPluginRecord } from "../core/plugin-registry";
 import {
   isExternalPluginTrusted,
@@ -124,7 +126,7 @@ const navItems = computed<
     id: "workspace",
     label: "Workspace",
     icon: FolderGit2,
-    keywords: "config yaml path platform all-the-things.yaml",
+    keywords: "config yaml path platform all-the-things.yaml onboarding setup wizard",
     badge: null,
   },
   {
@@ -185,12 +187,44 @@ watch(
       searchQuery.value = "";
       activePluginSettingsId.value = null;
       void updates.loadAppVersion();
+      if (shell.settingsSection === "plugins") {
+        void shell.refreshPluginCatalog();
+      }
     }
   },
 );
 
+watch(
+  () => shell.settingsSection,
+  (section) => {
+    if (shell.settingsOpen && section === "plugins") {
+      void shell.refreshPluginCatalog();
+    }
+  },
+);
+
+const catalogById = computed(() => {
+  const map = new Map<string, CatalogPluginEntry>();
+  for (const entry of shell.catalogPlugins) {
+    map.set(entry.id, entry);
+  }
+  return map;
+});
+
+function getCatalogUpdate(record: LoadedPluginRecord): CatalogPluginEntry | null {
+  if (!record.external?.managed) return null;
+  const entry = catalogById.value.get(record.manifest.id);
+  if (!entry) return null;
+  return isNewerVersion(entry.version, record.manifest.version) ? entry : null;
+}
+
 function close() {
   shell.settingsOpen = false;
+}
+
+function runOnboardingWizard() {
+  close();
+  shell.openOnboarding();
 }
 
 async function togglePluginEnabled(pluginId: string, currentlyDisabled: boolean) {
@@ -209,18 +243,30 @@ async function togglePluginEnabled(pluginId: string, currentlyDisabled: boolean)
 
 async function updatePlugin(record: LoadedPluginRecord) {
   const ext = record.external;
-  if (!ext?.source || !isTauriRuntime() || updatingPluginId.value) return;
+  const catalogUpdate = getCatalogUpdate(record);
+  if ((!ext?.source && !catalogUpdate) || !ext || !isTauriRuntime() || updatingPluginId.value) {
+    return;
+  }
 
   const id = record.manifest.id;
   updatingPluginId.value = id;
   try {
-    const updated = await invoke<DiscoveredPlugin>("plugins_update", {
-      req: {
-        id,
-        scope: ext.scope,
-        workspacePath: shell.workspace.path,
-      },
-    });
+    const updated = catalogUpdate
+      ? await invoke<DiscoveredPlugin>("plugins_install_from_source", {
+          req: {
+            source: catalogUpdate.source,
+            scope: ext.scope,
+            workspacePath: shell.workspace.path,
+            overwrite: true,
+          },
+        })
+      : await invoke<DiscoveredPlugin>("plugins_update", {
+          req: {
+            id,
+            scope: ext.scope,
+            workspacePath: shell.workspace.path,
+          },
+        });
 
     if (!isExternalPluginTrusted(updated)) {
       await runtime.registry.replace(
@@ -252,7 +298,7 @@ async function updatePlugin(record: LoadedPluginRecord) {
     shell.pushToast("plugins", {
       level: "info",
       title: `Updated "${updated.manifest.name}"`,
-      body: `Now on v${updated.manifest.version} (${ext.source})`,
+      body: `Now on v${updated.manifest.version} (${updated.source ?? ext.source ?? ext.dirPath})`,
     });
   } catch (err) {
     shell.pushToast("plugins", {
@@ -535,6 +581,23 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   <span>Open YAML</span>
                 </button>
               </div>
+
+              <div class="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base p-4">
+                <div>
+                  <div class="text-xs font-semibold text-text-primary">Setup Wizard</div>
+                  <div class="mt-0.5 text-xs text-text-muted">
+                    Re-run the onboarding wizard to configure workspace, starter modules, and theme.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="flex shrink-0 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover"
+                  @click="runOnboardingWizard"
+                >
+                  <Sparkles class="h-3.5 w-3.5 text-accent" />
+                  <span>Run Wizard</span>
+                </button>
+              </div>
             </template>
 
             <!-- Plugins -->
@@ -601,6 +664,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                             :title="record.external.dirPath"
                           >
                             {{ record.external.scope }}
+                          </span>
+                          <span
+                            v-if="getCatalogUpdate(record)"
+                            class="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent"
+                          >
+                            v{{ getCatalogUpdate(record)?.version }} available
                           </span>
                           <span
                             class="rounded px-1.5 py-0.5 text-[10px] font-medium capitalize"
@@ -683,14 +752,23 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                       <button
-                        v-if="record.external?.source"
+                        v-if="record.external?.source || getCatalogUpdate(record)"
                         type="button"
-                        class="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-40"
+                        class="flex h-7 w-7 items-center justify-center rounded-md border bg-surface-elevated transition-colors hover:bg-surface-hover disabled:opacity-40"
+                        :class="
+                          getCatalogUpdate(record)
+                            ? 'border-accent/50 text-accent'
+                            : 'border-border-subtle text-text-muted hover:text-text-primary'
+                        "
                         :disabled="
                           updatingPluginId === record.manifest.id ||
                           uninstallingPluginId === record.manifest.id
                         "
-                        :title="`Update from ${record.external.source}`"
+                        :title="
+                          getCatalogUpdate(record)
+                            ? `Update to v${getCatalogUpdate(record)?.version} from ${getCatalogUpdate(record)?.source}`
+                            : `Update from ${record.external?.source}`
+                        "
                         :aria-label="`Update ${record.manifest.name}`"
                         @click="void updatePlugin(record)"
                       >

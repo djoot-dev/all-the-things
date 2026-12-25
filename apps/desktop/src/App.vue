@@ -9,6 +9,7 @@ import CommandPalette from "./shell/CommandPalette.vue";
 import AddPluginModal from "./shell/AddPluginModal.vue";
 import PluginTrustModal from "./shell/PluginTrustModal.vue";
 import SettingsModal from "./shell/SettingsModal.vue";
+import OnboardingModal from "./shell/OnboardingModal.vue";
 import ToastContainer from "./shell/ToastContainer.vue";
 import { RUNTIME_KEY } from "./core/runtime";
 import { useShellStore } from "./stores/shell";
@@ -88,6 +89,7 @@ onBeforeUnmount(() => {
       <AddPluginModal />
       <PluginTrustModal />
       <SettingsModal />
+      <OnboardingModal />
       <ToastContainer />
     </div>
   </TooltipProvider>

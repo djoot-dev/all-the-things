@@ -4,6 +4,11 @@ import { CommandRegistry } from "../src/core/command-registry";
 import { EventBus } from "../src/core/event-bus";
 import { createScopedHost, type HostContext } from "../src/core/host-api";
 import { PluginRegistry } from "../src/core/plugin-registry";
+import {
+  buildEffectiveRegistries,
+  isNewerVersion,
+  OFFICIAL_PLUGIN_REGISTRY_URL,
+} from "../src/core/plugin-catalog";
 import { buildWorkspaceJsonSchema } from "../src/core/workspace-schema";
 
 function makeContext(overrides: Partial<HostContext> = {}): HostContext {
@@ -253,5 +258,34 @@ describe("buildWorkspaceJsonSchema", () => {
       type: "array",
     });
     expect(schema.properties.plugins.properties.alpha.additionalProperties).toBe(true);
+  });
+});
+
+describe("plugin-catalog", () => {
+  test("compares semver strings for update availability", () => {
+    expect(isNewerVersion("0.2.0", "0.1.0")).toBe(true);
+    expect(isNewerVersion("v1.0.0", "0.9.9")).toBe(true);
+    expect(isNewerVersion("1.2.3", "1.2.3")).toBe(false);
+    expect(isNewerVersion("1.2.2", "1.2.3")).toBe(false);
+    expect(isNewerVersion("invalid", "1.0.0")).toBe(false);
+  });
+
+  test("deduplicates official, workspace, and user registries", () => {
+    const list = buildEffectiveRegistries(
+      [
+        { name: "Team", url: "https://team.example/plugins.json" },
+        { name: "Dup Official", url: OFFICIAL_PLUGIN_REGISTRY_URL },
+      ],
+      [
+        { name: "Personal", url: "https://me.example/plugins.json" },
+        { name: "Dup Team", url: "https://team.example/plugins.json" },
+      ],
+    );
+    expect(list.map((r) => r.url)).toEqual([
+      OFFICIAL_PLUGIN_REGISTRY_URL,
+      "https://team.example/plugins.json",
+      "https://me.example/plugins.json",
+    ]);
+    expect(list.map((r) => r.origin)).toEqual(["official", "workspace", "user"]);
   });
 });
