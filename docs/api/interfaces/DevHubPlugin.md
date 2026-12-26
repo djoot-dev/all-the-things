@@ -2,14 +2,14 @@
 
 # Interface: DevHubPlugin
 
-Defined in: [host-api.ts:299](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L299)
+Defined in: [host-api.ts:299](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L299)
 
 ## Properties
 
 | Property | Type | Defined in |
 | ------ | ------ | ------ |
-| <a id="property-manifest"></a> `manifest` | [`PluginManifest`](PluginManifest.md) | [host-api.ts:300](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L300) |
-| <a id="property-ui"></a> `ui?` | [`PluginUIContributions`](PluginUIContributions.md) | [host-api.ts:307](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L307) |
+| <a id="property-manifest"></a> `manifest` | [`PluginManifest`](PluginManifest.md) | [host-api.ts:300](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L300) |
+| <a id="property-ui"></a> `ui?` | [`PluginUIContributions`](PluginUIContributions.md) | [host-api.ts:307](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L307) |
 
 ## Methods
 
@@ -19,7 +19,7 @@ Defined in: [host-api.ts:299](https://github.com/djoot-dev/all-the-things/blob/e
 activate(host): void | Promise<void>;
 ```
 
-Defined in: [host-api.ts:303](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L303)
+Defined in: [host-api.ts:303](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L303)
 
 Called once when the plugin is loaded and its scoped HostAPI is ready.
 
@@ -41,7 +41,7 @@ Called once when the plugin is loaded and its scoped HostAPI is ready.
 deactivate?(): void | Promise<void>;
 ```
 
-Defined in: [host-api.ts:305](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L305)
+Defined in: [host-api.ts:305](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L305)
 
 Called before unload; registered disposables are cleaned up automatically.
 

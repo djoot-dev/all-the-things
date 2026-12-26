@@ -7,7 +7,7 @@ All the Things uses a declarative **workspace-as-code** configuration model. Cor
 | File | Committed? | Purpose |
 | --- | --- | --- |
 | `all-the-things.yaml` | Yes | Shared team configuration for the workspace |
-| `all-the-things.local.yaml` | No (gitignored) | Personal overrides merged on top of `all-the-things.yaml` |
+| `all-the-things.local.yaml` | No (gitignored) | Personal overrides merged on top of `all-the-things.yaml` (also stores UI plugin toggle overrides) |
 | `.env` / `.env.local` | `.env.local` gitignored | Environment variables loaded via `workspace.envFiles` |
 
 ::: warning Keep secrets out of YAML
@@ -39,6 +39,10 @@ pluginSources:
   - id: release-helper
     source: github:my-org/att-release-helper@v1.0.0
 
+pluginRegistries:
+  - name: Team Registry
+    url: https://example.com/all-the-things/plugins.json
+
 plugins:
   services:
     groups:
@@ -59,6 +63,7 @@ plugins:
 - **`enabledPlugins`** (`string[]`): Explicitly enabled plugin IDs.
 - **`disabledPlugins`** (`string[]`): Plugin IDs to disable even if installed.
 - **`pluginSources`** (`Array<{ id: string; source: string }>`): Declarative external plugin sources—local paths relative to workspace root, `github:owner/repo[@ref]`, or HTTPS URLs.
+- **`pluginRegistries`** (`Array<{ name?: string; url: string }>`): Optional custom or private plugin directory JSON feeds (HTTPS URLs or local `plugins.json` paths).
 - **`plugins`** (`Record<string, object>`): Per-plugin configuration keyed by plugin ID.
 
 ## Interpolation & Platform Overrides

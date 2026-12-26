@@ -2,13 +2,13 @@
 
 # Interface: ProcessHandle
 
-Defined in: [host-api.ts:33](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L33)
+Defined in: [host-api.ts:33](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L33)
 
 ## Properties
 
 | Property | Modifier | Type | Defined in |
 | ------ | ------ | ------ | ------ |
-| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:34](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L34) |
+| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:34](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L34) |
 
 ## Methods
 
@@ -18,7 +18,7 @@ Defined in: [host-api.ts:33](https://github.com/djoot-dev/all-the-things/blob/e3
 onStdout(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:35](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L35)
+Defined in: [host-api.ts:35](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L35)
 
 #### Parameters
 
@@ -38,7 +38,7 @@ Defined in: [host-api.ts:35](https://github.com/djoot-dev/all-the-things/blob/e3
 onStderr(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:36](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L36)
+Defined in: [host-api.ts:36](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L36)
 
 #### Parameters
 
@@ -58,7 +58,7 @@ Defined in: [host-api.ts:36](https://github.com/djoot-dev/all-the-things/blob/e3
 onExit(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:37](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L37)
+Defined in: [host-api.ts:37](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L37)
 
 #### Parameters
 
@@ -78,7 +78,7 @@ Defined in: [host-api.ts:37](https://github.com/djoot-dev/all-the-things/blob/e3
 write(data): Promise<void>;
 ```
 
-Defined in: [host-api.ts:38](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L38)
+Defined in: [host-api.ts:38](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L38)
 
 #### Parameters
 
@@ -98,7 +98,7 @@ Defined in: [host-api.ts:38](https://github.com/djoot-dev/all-the-things/blob/e3
 kill(): Promise<void>;
 ```
 
-Defined in: [host-api.ts:39](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L39)
+Defined in: [host-api.ts:39](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L39)
 
 #### Returns
 

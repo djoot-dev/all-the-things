@@ -73,7 +73,7 @@ export default defineConfig({
 
       "/api/": [
         {
-          text: "@all-the-things/plugin-sdk",
+          text: "@djoot-dev/all-the-things-sdk",
           items: [{ text: "Overview", link: "/api/" }, ...typedocSidebar],
         },
       ],

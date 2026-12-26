@@ -2,10 +2,10 @@
 
 # Interface: LazyComponent
 
-Defined in: [host-api.ts:287](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L287)
+Defined in: [host-api.ts:287](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L287)
 
 ## Properties
 
 | Property | Type | Defined in |
 | ------ | ------ | ------ |
-| <a id="property-default"></a> `default` | `unknown` | [host-api.ts:288](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L288) |
+| <a id="property-default"></a> `default` | `unknown` | [host-api.ts:288](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L288) |

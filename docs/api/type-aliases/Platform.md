@@ -6,4 +6,4 @@
 type Platform = "windows" | "macos" | "linux";
 ```
 
-Defined in: [host-api.ts:5](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L5)
+Defined in: [host-api.ts:5](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/host-api.ts#L5)

@@ -26,18 +26,20 @@ bun run tauri:dev
 | --- | --- |
 | `bun run tauri:dev` | Run the full Tauri desktop app in development mode |
 | `bun run dev` | Run the Vue 3 frontend shell only (fast UI preview) |
+| `bun run test` | Build the SDK and run the Bun test suite |
 | `bun run typecheck` | Typecheck all workspaces (`@all-the-things/*`) |
-| `bun run build` | Typecheck and build the desktop frontend bundle |
+| `bun run build` | Build the SDK and desktop frontend bundle |
 | `bun run new-plugin <name>` | Scaffold a new built-in or workspace plugin |
 | `bun run docs:dev` | Start the local VitePress documentation server |
 
 ## Opening a Workspace
 
-Point All the Things at any project directory containing (or ready for) an `all-the-things.yaml` file.
+On first launch, the onboarding wizard helps you pick a workspace folder and configure defaults. You can also switch or open folders at any time:
 
 1. Open a folder from the workspace switcher.
 2. Add an `all-the-things.yaml` at the root of your repository to declare enabled plugins, services, custom scripts, or Compose files.
-3. Keep personal overrides in `all-the-things.local.yaml` (gitignored) and secrets in `.env.local` or the OS keychain (`host.secrets`).
+3. Keep personal overrides in `all-the-things.local.yaml` (gitignored) and secrets in `.env.local` or **Settings → Workspace → Keychain Secrets**.
+4. Browse and install community or team plugins from **Add Plugin → Directory**.
 
 ## Next Steps
 

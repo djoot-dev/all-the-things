@@ -6,6 +6,6 @@
 const HOST_KEY: InjectionKey<HostAPI>;
 ```
 
-Defined in: [vue.ts:5](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/vue.ts#L5)
+Defined in: [vue.ts:5](https://github.com/djoot-dev/all-the-things/blob/473d65cbb2e95d02aee0ac094160aed783f0e825/packages/plugin-sdk/src/vue.ts#L5)
 
 Injection key provided by the host shell around every mounted plugin component.
