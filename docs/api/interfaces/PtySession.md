@@ -2,14 +2,14 @@
 
 # Interface: PtySession
 
-Defined in: [host-api.ts:59](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L59)
+Defined in: [host-api.ts:59](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L59)
 
 ## Properties
 
 | Property | Modifier | Type | Defined in |
 | ------ | ------ | ------ | ------ |
-| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:60](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L60) |
-| <a id="property-command"></a> `command` | `readonly` | `string` | [host-api.ts:61](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L61) |
+| <a id="property-id"></a> `id` | `readonly` | `string` | [host-api.ts:60](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L60) |
+| <a id="property-command"></a> `command` | `readonly` | `string` | [host-api.ts:61](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L61) |
 
 ## Methods
 
@@ -19,7 +19,7 @@ Defined in: [host-api.ts:59](https://github.com/djoot-dev/all-the-things/blob/6d
 write(data): void;
 ```
 
-Defined in: [host-api.ts:62](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L62)
+Defined in: [host-api.ts:62](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L62)
 
 #### Parameters
 
@@ -39,7 +39,7 @@ Defined in: [host-api.ts:62](https://github.com/djoot-dev/all-the-things/blob/6d
 resize(cols, rows): void;
 ```
 
-Defined in: [host-api.ts:63](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L63)
+Defined in: [host-api.ts:63](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L63)
 
 #### Parameters
 
@@ -60,7 +60,7 @@ Defined in: [host-api.ts:63](https://github.com/djoot-dev/all-the-things/blob/6d
 getBuffer(): Promise<string>;
 ```
 
-Defined in: [host-api.ts:65](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L65)
+Defined in: [host-api.ts:65](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L65)
 
 Returns recent buffered output retained across tab switches.
 
@@ -76,7 +76,7 @@ Returns recent buffered output retained across tab switches.
 onData(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:66](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L66)
+Defined in: [host-api.ts:66](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L66)
 
 #### Parameters
 
@@ -96,7 +96,7 @@ Defined in: [host-api.ts:66](https://github.com/djoot-dev/all-the-things/blob/6d
 onExit(cb): Unsubscribe;
 ```
 
-Defined in: [host-api.ts:67](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L67)
+Defined in: [host-api.ts:67](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L67)
 
 #### Parameters
 
@@ -116,7 +116,7 @@ Defined in: [host-api.ts:67](https://github.com/djoot-dev/all-the-things/blob/6d
 kill(): void;
 ```
 
-Defined in: [host-api.ts:68](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/host-api.ts#L68)
+Defined in: [host-api.ts:68](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/host-api.ts#L68)
 
 #### Returns
 

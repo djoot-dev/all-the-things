@@ -6,7 +6,7 @@
 function usePluginConfig<T>(host, defaults): PluginConfigState<T>;
 ```
 
-Defined in: [vue.ts:24](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/vue.ts#L24)
+Defined in: [vue.ts:24](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/vue.ts#L24)
 
 Reactive wrapper around `host.config` that stays synced with external config updates.
 

@@ -8,8 +8,24 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
 
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/all-the-things/favicon.svg" }],
+    ["meta", { name: "theme-color", content: "#181a18" }],
+    ["meta", { property: "og:type", content: "website" }],
+    ["meta", { property: "og:title", content: "All the Things | Desktop Dev Hub" }],
+    [
+      "meta",
+      {
+        property: "og:description",
+        content:
+          "Services, terminals, scripts, ports, Git, Docker, and workspace plugins in one Tauri v2 + Vue 3 desktop app.",
+      },
+    ],
+  ],
+
   themeConfig: {
     siteTitle: "All the Things",
+    logo: "/logo.svg",
     search: {
       provider: "local",
     },
@@ -19,6 +35,7 @@ export default defineConfig({
       { text: "Plugin SDK", link: "/sdk/overview", activeMatch: "^/sdk/" },
       { text: "API Reference", link: "/api/", activeMatch: "^/api/" },
       { text: "Architecture", link: "/architecture/overview", activeMatch: "^/architecture/" },
+      { text: "Releases", link: "https://github.com/djoot-dev/all-the-things/releases/latest" },
     ],
 
     sidebar: {

@@ -6,7 +6,7 @@
 function useHost(): HostAPI;
 ```
 
-Defined in: [vue.ts:8](https://github.com/djoot-dev/all-the-things/blob/6d88017703c2b5e44c382449c339814f78b6c040/packages/plugin-sdk/src/vue.ts#L8)
+Defined in: [vue.ts:8](https://github.com/djoot-dev/all-the-things/blob/e33128f97ed8530f8097d4ddeb8da6a20503b678/packages/plugin-sdk/src/vue.ts#L8)
 
 Returns the scoped HostAPI for the currently mounted plugin component.
 

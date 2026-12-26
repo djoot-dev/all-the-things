@@ -11,3 +11,23 @@
   --vp-c-brand-3: #689473;
   --vp-c-brand-soft: rgba(126, 168, 136, 0.16);
 }
+
+.att-landing-page .vp-doc {
+  max-width: none;
+  padding: 0;
+}
+
+.att-landing-page .VPDoc .content-container {
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-btn,
+  .lp-card,
+  .lp-pill-link,
+  .att-window,
+  .att-theme-chip,
+  .att-nav-item {
+    transition: none !important;
+  }
+}
