@@ -5,7 +5,7 @@ export default definePlugin({
   manifest: {
     id: "git",
     name: "Git",
-    version: "0.3.0",
+    version: "0.4.0",
     description: "Inspect repository status, switch branches, stage changes, and run quick actions.",
     icon: "git-branch",
     capabilities: ["process", "fs", "events", "ui"],
