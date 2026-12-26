@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+const WORKSPACE_SECRET_SCOPE: &str = "workspace";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceMeta {
@@ -90,6 +93,7 @@ pub struct ConfigStore {
     root: Mutex<Option<PathBuf>>,
     active_file: Mutex<Option<PathBuf>>,
     config: Mutex<WorkspaceConfig>,
+    referenced_secrets: Mutex<Vec<String>>,
 }
 
 impl ConfigStore {
@@ -100,7 +104,30 @@ impl ConfigStore {
             root: Mutex::new(None),
             active_file: Mutex::new(None),
             config: Mutex::new(WorkspaceConfig::default()),
+            referenced_secrets: Mutex::new(Vec::new()),
         }
+    }
+
+    pub fn referenced_secrets(&self) -> Vec<String> {
+        self.referenced_secrets.lock().unwrap().clone()
+    }
+
+    pub fn reload(&self) -> Result<(PathBuf, WorkspaceConfig, WorkspaceRegistry), String> {
+        let active_path = self
+            .active_file
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "no workspace is currently loaded".to_string())?;
+        let reg = self.registry.lock().unwrap().clone();
+        let fallback_name = reg
+            .workspaces
+            .iter()
+            .find(|w| w.id == reg.active)
+            .map(|w| w.name.clone())
+            .unwrap_or_else(|| "workspace".to_string());
+        let (root, cfg) = self.load_file(&active_path, &fallback_name)?;
+        Ok((root, cfg, reg))
     }
 
     /// Initializes the workspace registry from `app_config_dir/workspaces.json` (seeding a
@@ -305,29 +332,34 @@ impl ConfigStore {
             merge_workspace_config(&mut cfg, local_cfg);
         }
 
+        // Collect `${secret:...}` references before interpolation so the UI can surface
+        // missing or configured keychain keys without ever persisting secret values.
+        let referenced = collect_workspace_secret_refs(&cfg);
+
         // Resolve platform overrides and `${...}` variable interpolation across plugin configs.
         let platform = crate::platform::current_platform();
         let env_map = load_env_files(&root, &cfg.workspace.env_files);
-        let ctx = InterpolationContext {
-            workspace_root: root.to_string_lossy().to_string(),
-            home: resolve_home_dir(),
-            platform: platform.to_string(),
-            env_files: env_map,
-        };
+        let ctx = InterpolationContext::with_keychain(
+            root.to_string_lossy().to_string(),
+            resolve_home_dir(),
+            platform.to_string(),
+            env_map,
+        );
         for spec in &mut cfg.plugin_sources {
-            spec.source = interpolate_string(&spec.source, &ctx);
+            spec.source = interpolate_string(&spec.source, &ctx, None);
         }
         for reg in &mut cfg.plugin_registries {
-            reg.url = interpolate_string(&reg.url, &ctx);
+            reg.url = interpolate_string(&reg.url, &ctx, None);
         }
-        for value in cfg.plugins.values_mut() {
+        for (plugin_id, value) in cfg.plugins.iter_mut() {
             let taken = std::mem::take(value);
-            *value = resolve_config_value(taken, &ctx);
+            *value = resolve_config_value(taken, &ctx, Some(plugin_id.as_str()));
         }
 
         *self.root.lock().unwrap() = Some(root.clone());
         *self.active_file.lock().unwrap() = Some(base_path.to_path_buf());
         *self.config.lock().unwrap() = cfg.clone();
+        *self.referenced_secrets.lock().unwrap() = referenced;
         Ok((root, cfg))
     }
 
@@ -655,11 +687,98 @@ fn read_yaml_config(path: &Path) -> Result<WorkspaceConfig, String> {
         .map_err(|e| format!("failed to parse '{}': {}", path.display(), e))
 }
 
+type SecretLookup = Box<dyn Fn(&str, &str) -> Option<String>>;
+
 struct InterpolationContext {
     workspace_root: String,
     home: String,
     platform: String,
     env_files: HashMap<String, String>,
+    secret_lookup: SecretLookup,
+    secret_cache: RefCell<HashMap<(String, String), Option<String>>>,
+}
+
+impl InterpolationContext {
+    fn with_keychain(
+        workspace_root: String,
+        home: String,
+        platform: String,
+        env_files: HashMap<String, String>,
+    ) -> Self {
+        Self {
+            workspace_root,
+            home,
+            platform,
+            env_files,
+            secret_lookup: Box::new(|scope, key| {
+                crate::commands::secrets::read_secret_value(scope, key)
+                    .ok()
+                    .flatten()
+            }),
+            secret_cache: RefCell::new(HashMap::new()),
+        }
+    }
+
+    fn lookup_secret(&self, scope: &str, key: &str) -> Option<String> {
+        let cache_key = (scope.to_string(), key.to_string());
+        if let Some(cached) = self.secret_cache.borrow().get(&cache_key) {
+            return cached.clone();
+        }
+        let val = (self.secret_lookup)(scope, key).filter(|v| !v.is_empty());
+        self.secret_cache.borrow_mut().insert(cache_key, val.clone());
+        val
+    }
+}
+
+/// Scans a raw workspace config for `${secret:...}` references before interpolation.
+fn collect_workspace_secret_refs(cfg: &WorkspaceConfig) -> Vec<String> {
+    let mut keys = BTreeSet::new();
+    for spec in &cfg.plugin_sources {
+        collect_secret_refs_from_str(&spec.source, &mut keys);
+    }
+    for reg in &cfg.plugin_registries {
+        collect_secret_refs_from_str(&reg.url, &mut keys);
+    }
+    for value in cfg.plugins.values() {
+        collect_secret_refs_from_value(value, &mut keys);
+    }
+    keys.into_iter().collect()
+}
+
+fn collect_secret_refs_from_value(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::String(s) => collect_secret_refs_from_str(s, out),
+        Value::Array(items) => {
+            for item in items {
+                collect_secret_refs_from_value(item, out);
+            }
+        }
+        Value::Object(map) => {
+            for v in map.values() {
+                collect_secret_refs_from_value(v, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_secret_refs_from_str(input: &str, out: &mut BTreeSet<String>) {
+    let mut rest = input;
+    while let Some(start) = rest.find("${secret:") {
+        let after_prefix = &rest[start + 9..];
+        let Some(end) = after_prefix.find('}') else {
+            break;
+        };
+        let expr = &after_prefix[..end];
+        let raw_key = match expr.split_once(":-") {
+            Some((k, _)) => k.trim(),
+            None => expr.trim(),
+        };
+        if !raw_key.is_empty() {
+            out.insert(raw_key.to_string());
+        }
+        rest = &after_prefix[end + 1..];
+    }
 }
 
 fn resolve_home_dir() -> String {
@@ -706,15 +825,20 @@ fn load_env_files(root: &Path, env_files: &[String]) -> HashMap<String, String> 
     vars
 }
 
-/// Resolves `$platform` overrides and `${workspaceRoot}`, `${home}`, `${platform}`, and
-/// `${env:VAR}` / `${env:VAR:-default}` expressions recursively in a JSON value.
-fn resolve_config_value(value: Value, ctx: &InterpolationContext) -> Value {
+/// Resolves `$platform` overrides and `${workspaceRoot}`, `${home}`, `${platform}`,
+/// `${env:VAR}` / `${env:VAR:-default}`, and `${secret:KEY}` / `${secret:KEY:-default}`
+/// expressions recursively in a JSON value.
+fn resolve_config_value(
+    value: Value,
+    ctx: &InterpolationContext,
+    plugin_scope: Option<&str>,
+) -> Value {
     match value {
-        Value::String(s) => Value::String(interpolate_string(&s, ctx)),
+        Value::String(s) => Value::String(interpolate_string(&s, ctx, plugin_scope)),
         Value::Array(items) => Value::Array(
             items
                 .into_iter()
-                .map(|item| resolve_config_value(item, ctx))
+                .map(|item| resolve_config_value(item, ctx, plugin_scope))
                 .collect(),
         ),
         Value::Object(mut map) => {
@@ -743,17 +867,21 @@ fn resolve_config_value(value: Value, ctx: &InterpolationContext) -> Value {
             match merged {
                 Value::Object(m) => Value::Object(
                     m.into_iter()
-                        .map(|(k, v)| (k, resolve_config_value(v, ctx)))
+                        .map(|(k, v)| (k, resolve_config_value(v, ctx, plugin_scope)))
                         .collect(),
                 ),
-                other => resolve_config_value(other, ctx),
+                other => resolve_config_value(other, ctx, plugin_scope),
             }
         }
         other => other,
     }
 }
 
-fn interpolate_string(input: &str, ctx: &InterpolationContext) -> String {
+fn interpolate_string(
+    input: &str,
+    ctx: &InterpolationContext,
+    plugin_scope: Option<&str>,
+) -> String {
     if !input.contains("${") {
         return input.to_string();
     }
@@ -783,6 +911,32 @@ fn interpolate_string(input: &str, ctx: &InterpolationContext) -> String {
                     .cloned()
                     .or_else(|| std::env::var(var_name).ok())
                     .filter(|v| !v.is_empty());
+                match (resolved, default_val) {
+                    (Some(v), _) => Some(v),
+                    (None, Some(def)) => Some(def.to_string()),
+                    (None, None) => Some(String::new()),
+                }
+            }
+            _ if expr.starts_with("secret:") => {
+                let secret_expr = &expr[7..];
+                let (raw_key, default_val) = match secret_expr.split_once(":-") {
+                    Some((k, def)) => (k.trim(), Some(def)),
+                    None => (secret_expr.trim(), None),
+                };
+                let resolved = if let Some((scope, key)) = raw_key.split_once('/') {
+                    let scope = scope.trim();
+                    let key = key.trim();
+                    if scope.is_empty() || key.is_empty() {
+                        None
+                    } else {
+                        ctx.lookup_secret(scope, key)
+                    }
+                } else if raw_key.is_empty() {
+                    None
+                } else {
+                    ctx.lookup_secret(WORKSPACE_SECRET_SCOPE, raw_key)
+                        .or_else(|| plugin_scope.and_then(|pid| ctx.lookup_secret(pid, raw_key)))
+                };
                 match (resolved, default_val) {
                     (Some(v), _) => Some(v),
                     (None, Some(def)) => Some(def.to_string()),
@@ -953,11 +1107,20 @@ mod tests {
 
     #[test]
     fn interpolates_variables_and_resolves_platform_overrides() {
+        let secrets = HashMap::from([
+            (("workspace".into(), "API_KEY".into()), "sk-shared-123".into()),
+            (("services".into(), "DB_PASS".into()), "svc-secret".into()),
+            (("scripts".into(), "DEPLOY_TOKEN".into()), "tok-999".into()),
+        ]);
         let ctx = InterpolationContext {
             workspace_root: "/repo/demo".into(),
             home: "/Users/dev".into(),
             platform: "windows".into(),
             env_files: HashMap::from([("API_PORT".into(), "9090".into())]),
+            secret_lookup: Box::new(move |scope, key| {
+                secrets.get(&(scope.to_string(), key.to_string())).cloned()
+            }),
+            secret_cache: RefCell::new(HashMap::new()),
         };
 
         let raw = json!({
@@ -965,6 +1128,11 @@ mod tests {
             "cache": "${home}/.cache/${platform}",
             "port": "${env:API_PORT:-8080}",
             "fallback": "${env:MISSING_ATT_VAR_XYZ:-default-val}",
+            "apiKey": "${secret:API_KEY}",
+            "pluginSecret": "${secret:DB_PASS}",
+            "explicitScope": "${secret:scripts/DEPLOY_TOKEN}",
+            "missingSecretFallback": "${secret:UNSET_SECRET:-local-dev}",
+            "missingSecretEmpty": "${secret:UNSET_SECRET}",
             "unknown": "${keepMe}",
             "command": "./dev.sh",
             "$platform": {
@@ -978,15 +1146,73 @@ mod tests {
             }
         });
 
-        let resolved = resolve_config_value(raw, &ctx);
+        let resolved = resolve_config_value(raw, &ctx, Some("services"));
         assert_eq!(resolved["cwd"], "/repo/demo/apps/api");
         assert_eq!(resolved["cache"], "/Users/dev/.cache/windows");
         assert_eq!(resolved["port"], "9090");
         assert_eq!(resolved["fallback"], "default-val");
+        assert_eq!(resolved["apiKey"], "sk-shared-123");
+        assert_eq!(resolved["pluginSecret"], "svc-secret");
+        assert_eq!(resolved["explicitScope"], "tok-999");
+        assert_eq!(resolved["missingSecretFallback"], "local-dev");
+        assert_eq!(resolved["missingSecretEmpty"], "");
         assert_eq!(resolved["unknown"], "${keepMe}");
         assert_eq!(resolved["command"], "dev.cmd");
         assert_eq!(resolved["args"][0], "--win");
         assert!(resolved.get("$platform").is_none());
+    }
+
+    #[test]
+    fn collects_secret_references_from_workspace_config() {
+        let cfg = WorkspaceConfig {
+            workspace: WorkspaceMeta::default(),
+            enabled_plugins: Vec::new(),
+            disabled_plugins: Vec::new(),
+            plugin_sources: vec![PluginSourceSpec {
+                id: "ext".into(),
+                source: "https://${secret:GH_TOKEN}@example.com/plugin.zip".into(),
+            }],
+            plugin_registries: Vec::new(),
+            plugins: HashMap::from([
+                (
+                    "services".into(),
+                    json!({
+                        "groups": [{
+                            "name": "API",
+                            "items": [{
+                                "id": "api",
+                                "env": {
+                                    "OPENAI_API_KEY": "${secret:OPENAI_API_KEY}",
+                                    "DB_URL": "postgres://user:${secret:DB_PASS:-dev}@localhost/app"
+                                }
+                            }]
+                        }]
+                    }),
+                ),
+                (
+                    "scripts".into(),
+                    json!({
+                        "custom": [{
+                            "id": "deploy",
+                            "env": {
+                                "OPENAI_API_KEY": "${secret:OPENAI_API_KEY}",
+                                "TOKEN": "${secret:scripts/DEPLOY_TOKEN}"
+                            }
+                        }]
+                    }),
+                ),
+            ]),
+        };
+
+        assert_eq!(
+            collect_workspace_secret_refs(&cfg),
+            vec![
+                "DB_PASS".to_string(),
+                "GH_TOKEN".to_string(),
+                "OPENAI_API_KEY".to_string(),
+                "scripts/DEPLOY_TOKEN".to_string(),
+            ]
+        );
     }
 
     #[test]

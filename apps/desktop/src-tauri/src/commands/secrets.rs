@@ -14,9 +14,8 @@ fn secret_account(plugin_id: &str, key: &str) -> Result<String, String> {
     Ok(format!("{}:{}", plugin_id, key))
 }
 
-#[tauri::command]
-pub fn secrets_get(plugin_id: String, key: String) -> Result<Option<String>, String> {
-    let account = secret_account(&plugin_id, &key)?;
+pub(crate) fn read_secret_value(plugin_id: &str, key: &str) -> Result<Option<String>, String> {
+    let account = secret_account(plugin_id, key)?;
     let entry = Entry::new(KEYCHAIN_SERVICE, &account)
         .map_err(|e| format!("failed to access OS keychain for '{}': {}", key, e))?;
 
@@ -25,6 +24,11 @@ pub fn secrets_get(plugin_id: String, key: String) -> Result<Option<String>, Str
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(e) => Err(format!("failed to read secret '{}': {}", key, e)),
     }
+}
+
+#[tauri::command]
+pub fn secrets_get(plugin_id: String, key: String) -> Result<Option<String>, String> {
+    read_secret_value(&plugin_id, &key)
 }
 
 #[tauri::command]

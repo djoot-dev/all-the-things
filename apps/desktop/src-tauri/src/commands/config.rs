@@ -33,6 +33,8 @@ pub struct LoadedWorkspace {
     pub registry: WorkspaceRegistry,
     #[serde(rename = "isFirstRun")]
     pub is_first_run: bool,
+    #[serde(rename = "referencedSecrets")]
+    pub referenced_secrets: Vec<String>,
 }
 
 #[tauri::command]
@@ -55,6 +57,24 @@ pub fn config_load(
         plugins: cfg.plugins,
         registry,
         is_first_run,
+        referenced_secrets: state.config.referenced_secrets(),
+    })
+}
+
+#[tauri::command]
+pub fn config_reload(state: State<'_, AppState>) -> Result<LoadedWorkspace, String> {
+    let (root, cfg, registry) = state.config.reload()?;
+    Ok(LoadedWorkspace {
+        path: root.to_string_lossy().to_string(),
+        workspace: cfg.workspace,
+        enabled_plugins: cfg.enabled_plugins,
+        disabled_plugins: cfg.disabled_plugins,
+        plugin_sources: cfg.plugin_sources,
+        plugin_registries: cfg.plugin_registries,
+        plugins: cfg.plugins,
+        registry,
+        is_first_run: false,
+        referenced_secrets: state.config.referenced_secrets(),
     })
 }
 
@@ -82,6 +102,7 @@ pub fn workspace_create(
         plugins: cfg.plugins,
         registry,
         is_first_run: false,
+        referenced_secrets: state.config.referenced_secrets(),
     })
 }
 
@@ -101,6 +122,7 @@ pub fn workspace_switch(
         plugins: cfg.plugins,
         registry,
         is_first_run: false,
+        referenced_secrets: state.config.referenced_secrets(),
     })
 }
 

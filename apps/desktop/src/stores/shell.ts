@@ -109,6 +109,7 @@ export interface LoadedWorkspacePayload {
   plugins: Record<string, unknown>;
   registry: WorkspaceRegistry;
   isFirstRun?: boolean;
+  referencedSecrets?: string[];
 }
 
 const THEME_STORAGE_KEY = "att:theme";
@@ -151,6 +152,7 @@ export const useShellStore = defineStore("shell", () => {
   const activeWorkspaceId = ref("default");
   const disabledPlugins = ref<string[]>([]);
   const pluginSources = ref<PluginSourceSpec[]>([]);
+  const referencedSecrets = ref<string[]>([]);
   const workspacePluginRegistries = ref<PluginRegistrySpec[]>([]);
   const userPluginRegistries = ref<PluginRegistrySource[]>(loadUserPluginRegistries());
   const catalogPlugins = ref<CatalogPluginEntry[]>([]);
@@ -228,6 +230,7 @@ export const useShellStore = defineStore("shell", () => {
     if (payload.workspace?.name) workspace.value.name = payload.workspace.name;
     disabledPlugins.value = payload.disabledPlugins ?? [];
     pluginSources.value = payload.pluginSources ?? [];
+    referencedSecrets.value = payload.referencedSecrets ?? [];
     workspacePluginRegistries.value = payload.pluginRegistries ?? [];
     workspaces.value = payload.registry.workspaces;
     activeWorkspaceId.value = payload.registry.active;
@@ -446,6 +449,7 @@ export const useShellStore = defineStore("shell", () => {
     activeWorkspaceId,
     disabledPlugins,
     pluginSources,
+    referencedSecrets,
     workspacePluginRegistries,
     userPluginRegistries,
     catalogPlugins,

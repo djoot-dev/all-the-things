@@ -72,6 +72,35 @@ Configuration values support built-in placeholders:
 | `${platform}` | Active platform: `windows`, `macos`, or `linux` |
 | `${env:VAR}` | Value of environment variable `VAR` |
 | `${env:VAR:-default}` | Value of `VAR`, or `default` if unset |
+| `${secret:KEY}` | OS keychain secret `KEY` (checks shared `workspace` scope, then the current plugin's scope) |
+| `${secret:KEY:-default}` | OS keychain secret `KEY`, or `default` if unset |
+| `${secret:scope/KEY}` | OS keychain secret `KEY` stored under an explicit plugin scope (e.g. `${secret:services/DB_PASS}`) |
+
+### Keychain Secrets in Services & Scripts
+
+Manage workspace keychain secrets in **Settings → Workspace → Keychain Secrets**. Any `${secret:...}` placeholders referenced in `all-the-things.yaml` are automatically surfaced with a **Stored / Missing** status, and saving or updating a secret reloads workspace config immediately:
+
+```yaml
+plugins:
+  services:
+    groups:
+      - name: Backend
+        items:
+          - id: api
+            command: bun
+            args: ["run", "dev"]
+            env:
+              OPENAI_API_KEY: ${secret:OPENAI_API_KEY}
+              DATABASE_URL: postgres://dev:${secret:DB_PASS:-local}@localhost:5432/app
+  scripts:
+    custom:
+      - id: seed-db
+        name: Seed Database
+        command: bun
+        args: ["run", "db:seed"]
+        env:
+          DATABASE_URL: postgres://dev:${secret:DB_PASS:-local}@localhost:5432/app
+```
 
 For cross-platform commands, plugins such as `services` and `scripts` support `$platform` overrides inside item definitions:
 

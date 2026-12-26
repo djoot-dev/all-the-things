@@ -57,6 +57,7 @@ pub fn run() {
             commands::net::net_is_port_open,
             commands::net::net_find_free_port,
             commands::config::config_load,
+            commands::config::config_reload,
             commands::config::workspaces_list,
             commands::config::workspace_create,
             commands::config::workspace_switch,

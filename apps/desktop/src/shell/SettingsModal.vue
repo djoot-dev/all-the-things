@@ -12,9 +12,11 @@ import {
   FileCode,
   FolderGit2,
   GripVertical,
+  KeyRound,
   Keyboard,
   Loader2,
   Palette,
+  Plus,
   Puzzle,
   RefreshCw,
   Search,
@@ -23,7 +25,7 @@ import {
   Trash2,
   X,
 } from "@lucide/vue";
-import { ConfirmButton } from "@all-the-things/ui";
+import { ConfirmButton, CopyButton } from "@all-the-things/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
 import { isNewerVersion, type CatalogPluginEntry } from "../core/plugin-catalog";
@@ -38,6 +40,7 @@ import { isTauriRuntime, RELEASES_PAGE_URL } from "../core/updater";
 import {
   APP_THEME_LABELS,
   APP_THEME_META,
+  type LoadedWorkspacePayload,
   type SettingsSection,
   useShellStore,
 } from "../stores/shell";
@@ -126,7 +129,7 @@ const navItems = computed<
     id: "workspace",
     label: "Workspace",
     icon: FolderGit2,
-    keywords: "config yaml path platform all-the-things.yaml onboarding setup wizard",
+    keywords: "config yaml path platform all-the-things.yaml onboarding setup wizard secrets keychain token",
     badge: null,
   },
   {
@@ -357,6 +360,170 @@ async function openReleasesPage() {
   }
 }
 
+const WORKSPACE_SECRETS_STORAGE_KEY = "att:workspace-secret-keys";
+
+function loadSavedSecretKeys(): string[] {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_SECRETS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseSecretTarget(rawKey: string): { scope: string; key: string } {
+  const slash = rawKey.indexOf("/");
+  if (slash > 0 && slash < rawKey.length - 1) {
+    return {
+      scope: rawKey.slice(0, slash).trim(),
+      key: rawKey.slice(slash + 1).trim(),
+    };
+  }
+  return { scope: "workspace", key: rawKey.trim() };
+}
+
+const savedSecretKeys = ref<string[]>(loadSavedSecretKeys());
+const secretPresence = ref<Record<string, boolean>>({});
+const secretsLoading = ref(false);
+const editingSecretKey = ref<string | null>(null);
+const editingSecretValue = ref("");
+const newSecretKey = ref("");
+const newSecretValue = ref("");
+const secretBusyKey = ref<string | null>(null);
+
+const allSecretKeys = computed(() => {
+  const set = new Set<string>([...shell.referencedSecrets, ...savedSecretKeys.value]);
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+});
+
+function persistSavedSecretKeys(keys: string[]) {
+  savedSecretKeys.value = keys;
+  localStorage.setItem(WORKSPACE_SECRETS_STORAGE_KEY, JSON.stringify(keys));
+}
+
+async function refreshSecretStatuses() {
+  if (!isTauriRuntime()) return;
+  secretsLoading.value = true;
+  try {
+    const next: Record<string, boolean> = {};
+    for (const rawKey of allSecretKeys.value) {
+      const { scope, key } = parseSecretTarget(rawKey);
+      if (!scope || !key) continue;
+      try {
+        const val = await invoke<string | null>("secrets_get", { pluginId: scope, key });
+        next[rawKey] = Boolean(val && val.length > 0);
+      } catch {
+        next[rawKey] = false;
+      }
+    }
+    secretPresence.value = next;
+  } finally {
+    secretsLoading.value = false;
+  }
+}
+
+async function reloadWorkspaceAfterSecretChange() {
+  if (!isTauriRuntime()) return;
+  try {
+    const payload = await invoke<LoadedWorkspacePayload>("config_reload");
+    shell.applyLoadedWorkspace(payload);
+    for (const [pluginId, value] of Object.entries(payload.plugins ?? {})) {
+      runtime.eventBus.emit(`config:${pluginId}:changed`, value);
+    }
+  } catch (err) {
+    shell.pushToast("shell", {
+      level: "warn",
+      title: "Secret saved, but config reload failed",
+      body: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+async function saveSecret(rawKey: string, value: string) {
+  const trimmedKey = rawKey.trim();
+  const { scope, key } = parseSecretTarget(trimmedKey);
+  if (!scope || !key || !value) return;
+  if (!isTauriRuntime()) {
+    shell.pushToast("shell", {
+      level: "warn",
+      title: "Desktop runtime required",
+      body: "Storing secrets in the OS keychain requires the Tauri desktop app.",
+    });
+    return;
+  }
+
+  secretBusyKey.value = trimmedKey;
+  try {
+    await invoke("secrets_set", { pluginId: scope, key, value });
+    if (!savedSecretKeys.value.includes(trimmedKey)) {
+      persistSavedSecretKeys([...savedSecretKeys.value, trimmedKey]);
+    }
+    secretPresence.value = { ...secretPresence.value, [trimmedKey]: true };
+    editingSecretKey.value = null;
+    editingSecretValue.value = "";
+    newSecretKey.value = "";
+    newSecretValue.value = "";
+    await reloadWorkspaceAfterSecretChange();
+    shell.pushToast("shell", {
+      level: "info",
+      title: `Saved secret "${trimmedKey}"`,
+      body: "Stored in OS keychain and applied to workspace config.",
+    });
+  } catch (err) {
+    shell.pushToast("shell", {
+      level: "error",
+      title: `Failed to save secret "${trimmedKey}"`,
+      body: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    secretBusyKey.value = null;
+  }
+}
+
+async function deleteSecret(rawKey: string) {
+  const { scope, key } = parseSecretTarget(rawKey);
+  if (!scope || !key || !isTauriRuntime()) return;
+
+  secretBusyKey.value = rawKey;
+  try {
+    await invoke("secrets_delete", { pluginId: scope, key });
+    secretPresence.value = { ...secretPresence.value, [rawKey]: false };
+    if (!shell.referencedSecrets.includes(rawKey)) {
+      persistSavedSecretKeys(savedSecretKeys.value.filter((k) => k !== rawKey));
+    }
+    if (editingSecretKey.value === rawKey) {
+      editingSecretKey.value = null;
+      editingSecretValue.value = "";
+    }
+    await reloadWorkspaceAfterSecretChange();
+    shell.pushToast("shell", {
+      level: "info",
+      title: `Removed secret "${rawKey}"`,
+    });
+  } catch (err) {
+    shell.pushToast("shell", {
+      level: "error",
+      title: `Failed to remove secret "${rawKey}"`,
+      body: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    secretBusyKey.value = null;
+  }
+}
+
+watch(
+  () => [shell.settingsOpen, shell.settingsSection] as const,
+  ([open, section]) => {
+    if (open && section === "workspace") {
+      void refreshSecretStatuses();
+    }
+  },
+);
+
 function onKeyDown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === ",") {
     e.preventDefault();
@@ -580,6 +747,129 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   <FileCode class="h-3.5 w-3.5" />
                   <span>Open YAML</span>
                 </button>
+              </div>
+
+              <div class="space-y-3 rounded-lg border border-border-subtle bg-surface-base p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+                      <KeyRound class="h-3.5 w-3.5 text-accent" />
+                      <span>Keychain Secrets</span>
+                    </div>
+                    <div class="mt-0.5 text-xs text-text-muted">
+                      Store secrets in your OS keychain and reference them in
+                      <code>all-the-things.yaml</code> as <code>${secret:KEY}</code> (or
+                      <code>${secret:KEY:-fallback}</code>).
+                    </div>
+                  </div>
+                  <button
+                    v-if="isTauriRuntime()"
+                    type="button"
+                    class="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                    :disabled="secretsLoading"
+                    @click="void refreshSecretStatuses()"
+                  >
+                    <RefreshCw class="h-3 w-3" :class="secretsLoading ? 'animate-spin' : ''" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div v-if="allSecretKeys.length > 0" class="space-y-1.5">
+                  <div
+                    v-for="rawKey in allSecretKeys"
+                    :key="rawKey"
+                    class="rounded-md border border-border-subtle bg-surface-elevated/70 px-3 py-2 text-xs"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <code class="truncate font-mono text-text-primary">{{ rawKey }}</code>
+                        <span
+                          class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                          :class="
+                            secretPresence[rawKey]
+                              ? 'bg-status-ok/15 text-status-ok'
+                              : 'bg-status-warn/15 text-status-warn'
+                          "
+                        >
+                          {{ secretPresence[rawKey] ? "Stored" : "Missing" }}
+                        </span>
+                      </div>
+                      <div class="flex shrink-0 items-center gap-1">
+                        <CopyButton
+                          :text="`\${secret:${rawKey}}`"
+                          title="Copy ${secret:...} placeholder"
+                        />
+                        <button
+                          type="button"
+                          class="rounded border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] text-text-primary transition-colors hover:bg-surface-hover"
+                          :disabled="secretBusyKey === rawKey"
+                          @click="
+                            editingSecretKey = editingSecretKey === rawKey ? null : rawKey;
+                            editingSecretValue = '';
+                          "
+                        >
+                          {{ secretPresence[rawKey] ? "Update" : "Set" }}
+                        </button>
+                        <ConfirmButton
+                          v-if="secretPresence[rawKey]"
+                          label="Remove"
+                          confirm-label="Delete?"
+                          :disabled="secretBusyKey === rawKey"
+                          @confirm="void deleteSecret(rawKey)"
+                        />
+                      </div>
+                    </div>
+
+                    <form
+                      v-if="editingSecretKey === rawKey"
+                      class="mt-2 flex items-center gap-2"
+                      @submit.prevent="void saveSecret(rawKey, editingSecretValue)"
+                    >
+                      <input
+                        v-model="editingSecretValue"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="Enter secret value..."
+                        class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        class="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg disabled:opacity-50"
+                        :disabled="!editingSecretValue || secretBusyKey === rawKey"
+                      >
+                        Save
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <form
+                  class="flex flex-wrap items-center gap-2 pt-1"
+                  @submit.prevent="void saveSecret(newSecretKey, newSecretValue)"
+                >
+                  <input
+                    v-model="newSecretKey"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="SECRET_NAME"
+                    class="w-40 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                  />
+                  <input
+                    v-model="newSecretValue"
+                    type="password"
+                    autocomplete="off"
+                    placeholder="Secret value (stored in OS keychain)"
+                    class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    class="flex shrink-0 items-center gap-1 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-fg disabled:opacity-50"
+                    :disabled="!newSecretKey.trim() || !newSecretValue || Boolean(secretBusyKey)"
+                  >
+                    <Plus class="h-3.5 w-3.5" />
+                    <span>Add</span>
+                  </button>
+                </form>
               </div>
 
               <div class="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base p-4">
