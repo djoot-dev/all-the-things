@@ -140,6 +140,9 @@ export async function scanPorts(): Promise<ListeningPort[]> {
         runCommand(host, "tasklist", ["/FO", "CSV", "/NH"]),
       ]);
       const pidNames = tasklistRes.code === 0 ? parseTasklistCsv(tasklistRes.stdout) : new Map();
+      if (netstatRes.code !== 0 && netstatRes.stderr.trim()) {
+        portsState.error = netstatRes.stderr.trim();
+      }
       next = parseWindowsNetstat(netstatRes.stdout, pidNames);
     } else {
       const lsofRes = await runCommand(host, "lsof", ["-nP", "-iTCP", "-sTCP:LISTEN"]);
@@ -147,6 +150,9 @@ export async function scanPorts(): Promise<ListeningPort[]> {
         next = parseLsofOutput(lsofRes.stdout);
       } else if (host.workspace.platform === "linux") {
         const ssRes = await runCommand(host, "ss", ["-ltnp"]);
+        if (ssRes.code !== 0 && ssRes.stderr.trim()) {
+          portsState.error = ssRes.stderr.trim();
+        }
         next = parseSsOutput(ssRes.stdout);
       } else if (lsofRes.code !== 0 && lsofRes.stderr.trim()) {
         portsState.error = lsofRes.stderr.trim();

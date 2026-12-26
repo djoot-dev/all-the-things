@@ -168,13 +168,17 @@ const filteredSections = computed(() => {
           <div
             v-for="item in section.items"
             :key="item.id"
+            :role="item.onClick ? 'button' : undefined"
+            :tabindex="item.onClick ? 0 : undefined"
             class="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors"
-            :class="item.onClick ? 'cursor-pointer hover:bg-surface-hover' : ''"
+            :class="item.onClick ? 'cursor-pointer hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2' : ''"
             @click="item.onClick && void item.onClick()"
+            @keydown.enter.self.prevent="item.onClick && void item.onClick()"
+            @keydown.space.self.prevent="item.onClick && void item.onClick()"
           >
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="truncate text-xs font-medium text-text-primary">{{ item.title }}</span>
+                <span class="truncate text-xs font-medium text-text-primary" :title="item.title">{{ item.title }}</span>
                 <span
                   v-if="item.badge"
                   class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium"
@@ -183,7 +187,7 @@ const filteredSections = computed(() => {
                   {{ item.badge.label }}
                 </span>
               </div>
-              <p v-if="item.subtitle" class="mt-0.5 truncate text-[11px] text-text-muted">
+              <p v-if="item.subtitle" class="mt-0.5 truncate text-[11px] text-text-muted" :title="item.subtitle">
                 {{ item.subtitle }}
               </p>
             </div>

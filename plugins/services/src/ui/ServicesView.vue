@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useHost } from "@djoot-dev/all-the-things-sdk";
-import { CopyButton, EmptyState, PageHeader, ThemedSelect } from "@all-the-things/ui";
+import { ConfirmButton, CopyButton, EmptyState, PageHeader, ThemedSelect } from "@all-the-things/ui";
 import {
   Boxes,
   ExternalLink,
@@ -72,8 +72,16 @@ const runningServices = computed(() =>
   ),
 );
 
-function openExternal(url: string) {
-  void host.ui.openExternal(url);
+async function openExternal(url: string) {
+  try {
+    await host.ui.openExternal(url);
+  } catch (err) {
+    host.ui.notify({
+      level: "error",
+      title: "Could not open URL",
+      body: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 function logText(item: ManagedServiceItem): string {
@@ -127,14 +135,17 @@ onMounted(() => {
               <Play class="h-3 w-3" />
               <span>Start All</span>
             </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-2 rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-status-error"
-              @click="void stopGroup(group.name)"
+            <ConfirmButton
+              confirm-label="Stop All?"
+              :title="`Stop all services in ${group.name}`"
+              :aria-label="`Stop all services in ${group.name}`"
+              @confirm="void stopGroup(group.name)"
             >
-              <Square class="h-3 w-3" />
+              <template #icon>
+                <Square class="h-3 w-3" />
+              </template>
               <span>Stop All</span>
-            </button>
+            </ConfirmButton>
           </div>
         </div>
 
@@ -182,9 +193,9 @@ onMounted(() => {
                 <button
                   type="button"
                   class="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-elevated text-text-muted transition-colors hover:bg-surface-hover hover:text-status-ok disabled:pointer-events-none disabled:opacity-40"
-                  title="Start"
+                  :title="item.configError ? item.configError : 'Start'"
                   :aria-label="`Start ${item.config.id}`"
-                  :disabled="item.status === 'running' || item.status === 'starting'"
+                  :disabled="item.status === 'running' || item.status === 'starting' || Boolean(item.configError)"
                   @click="void startService(item.config.id)"
                 >
                   <Play class="h-3 w-3" aria-hidden="true" />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { CopyButton, PageHeader } from "@all-the-things/ui";
+import { ConfirmButton, CopyButton, PageHeader } from "@all-the-things/ui";
 import {
   ChevronDown,
   ChevronRight,
@@ -86,18 +86,22 @@ function logText(item: ManagedScript): string {
       :subtitle="`${scriptsState.items.length} discovered · ${scriptsState.packageManager}`"
     >
       <template #actions>
-        <button
+        <ConfirmButton
           v-if="runningCount > 0"
-          type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-status-error/40 bg-surface-elevated px-2.5 text-xs text-status-error transition-colors hover:bg-surface-hover active:scale-[0.98]"
-          @click="stopAllScripts()"
+          confirm-label="Stop All?"
+          title="Stop all running scripts"
+          aria-label="Stop all running scripts"
+          @confirm="stopAllScripts()"
         >
-          <Square class="h-3.5 w-3.5" />
+          <template #icon>
+            <Square class="h-3.5 w-3.5" />
+          </template>
           <span>Stop All ({{ runningCount }})</span>
-        </button>
+        </ConfirmButton>
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
+          :disabled="scriptsState.loading"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
           @click="scanScripts()"
         >
           <RotateCw class="h-3.5 w-3.5" :class="scriptsState.loading ? 'animate-spin' : ''" />
@@ -171,7 +175,14 @@ function logText(item: ManagedScript): string {
     </div>
 
     <div
-      v-if="filteredItems.length === 0"
+      v-if="scriptsState.loading && scriptsState.items.length === 0"
+      class="rounded-lg border border-border-subtle bg-surface-elevated p-6 text-center text-xs text-text-muted"
+    >
+      Scanning workspace scripts...
+    </div>
+
+    <div
+      v-else-if="filteredItems.length === 0"
       class="rounded-lg border border-border-subtle bg-surface-elevated p-6 text-center text-xs text-text-muted"
     >
       {{

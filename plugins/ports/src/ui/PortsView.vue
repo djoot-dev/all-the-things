@@ -100,7 +100,8 @@ onUnmounted(() => {
         </button>
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
+          :disabled="portsState.loading"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98] disabled:opacity-50"
           @click="scanPorts()"
         >
           <RotateCw class="h-3.5 w-3.5" :class="portsState.loading ? 'animate-spin' : ''" />
@@ -149,7 +150,7 @@ onUnmounted(() => {
       </form>
     </div>
 
-    <div class="overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated">
+    <div class="overflow-x-auto rounded-lg border border-border-subtle bg-surface-elevated">
       <table class="w-full border-collapse text-left text-xs">
         <thead class="border-b border-border-subtle bg-surface-base/60 text-[11px] text-text-muted">
           <tr>
@@ -161,7 +162,12 @@ onUnmounted(() => {
           </tr>
         </thead>
         <tbody class="divide-y divide-border-subtle">
-          <tr v-if="filteredPorts.length === 0">
+          <tr v-if="portsState.loading && portsState.ports.length === 0">
+            <td colspan="5" class="px-4 py-6 text-center text-text-muted">
+              Scanning listening TCP ports...
+            </td>
+          </tr>
+          <tr v-else-if="filteredPorts.length === 0">
             <td colspan="5" class="px-4 py-6 text-center text-text-muted">
               {{
                 portsState.ports.length === 0
@@ -194,7 +200,8 @@ onUnmounted(() => {
                 <button
                   type="button"
                   class="inline-flex items-center gap-1 rounded border border-border-subtle bg-surface-base px-2 py-1 text-[11px] text-text-primary transition-colors hover:bg-surface-hover"
-                  @click="host.ui.openExternal(`http://localhost:${entry.port}`)"
+                  :title="`Open http://localhost:${entry.port}`"
+                  @click="host.ui.openExternal(`http://localhost:${entry.port}`).catch((err) => host.ui.notify({ level: 'error', title: 'Could not open URL', body: err instanceof Error ? err.message : String(err) }))"
                 >
                   <ExternalLink class="h-3 w-3" />
                   <span>Open</span>

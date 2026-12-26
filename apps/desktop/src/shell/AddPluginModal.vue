@@ -223,6 +223,7 @@ async function installFromSource(
   rawSource?: string,
   options?: { overwrite?: boolean; closeOnSuccess?: boolean; catalogId?: string; targetScope?: "user" | "workspace" },
 ) {
+  if (submitting.value) return;
   error.value = null;
   const src = (rawSource ?? sourceUrl.value).trim();
   if (!src) {
@@ -309,6 +310,7 @@ async function installOrUpdateFromCatalog(entry: CatalogPluginEntry) {
 }
 
 async function submit() {
+  if (submitting.value) return;
   if (mode.value === "install") {
     await installFromSource();
     return;
@@ -358,6 +360,7 @@ async function submit() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape" && shell.addPluginModalOpen) {
+    if (shell.pendingTrustPlugins.length > 0 || shell.commandPaletteOpen) return;
     close();
   }
 }

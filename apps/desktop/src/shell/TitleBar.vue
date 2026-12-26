@@ -36,6 +36,7 @@ const showCreate = ref(false);
 const newName = ref("");
 const linkedPath = ref("");
 const createError = ref<string | null>(null);
+const creating = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
 const themeMenuRef = ref<HTMLElement | null>(null);
 
@@ -120,7 +121,9 @@ async function pickYamlFile() {
 }
 
 async function handleCreate() {
+  if (creating.value) return;
   createError.value = null;
+  creating.value = true;
   try {
     const payload = await shell.createWorkspace(newName.value, linkedPath.value);
     if (!payload) return;
@@ -131,6 +134,8 @@ async function handleCreate() {
     menuOpen.value = false;
   } catch (err) {
     createError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    creating.value = false;
   }
 }
 
@@ -146,6 +151,15 @@ function onClickOutside(e: MouseEvent) {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape") {
+    if (
+      shell.pendingTrustPlugins.length > 0 ||
+      shell.commandPaletteOpen ||
+      shell.addPluginModalOpen ||
+      shell.onboardingOpen ||
+      shell.settingsOpen
+    ) {
+      return;
+    }
     if (menuOpen.value) {
       menuOpen.value = false;
       showCreate.value = false;
@@ -264,20 +278,22 @@ onUnmounted(() => {
               <p class="text-[10px] text-text-muted">
                 Pick a folder to create <code>all-the-things.yaml</code> if missing, or leave blank.
               </p>
-              <p v-if="createError" class="text-[11px] text-status-error">{{ createError }}</p>
+              <p v-if="createError" role="alert" class="text-[11px] text-status-error">{{ createError }}</p>
               <div class="flex items-center justify-end gap-1.5">
                 <button
                   type="button"
-                  class="rounded border border-border-subtle bg-surface-base px-2 py-1 text-[11px] text-text-muted hover:bg-surface-hover"
+                  :disabled="creating"
+                  class="rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] text-text-muted hover:bg-surface-hover disabled:opacity-50"
                   @click="showCreate = false"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  class="rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98]"
+                  :disabled="creating || !newName.trim()"
+                  class="rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                 >
-                  Create
+                  {{ creating ? "Creating..." : "Create" }}
                 </button>
               </div>
             </form>
@@ -327,6 +343,7 @@ onUnmounted(() => {
             class="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary active:scale-[0.98]"
             aria-haspopup="menu"
             :aria-expanded="themeMenuOpen"
+            :aria-label="`Switch theme (current: ${APP_THEME_LABELS[shell.theme]})`"
             @click="themeMenuOpen = !themeMenuOpen"
           >
             <span

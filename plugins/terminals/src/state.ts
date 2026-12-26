@@ -7,6 +7,7 @@ export interface TerminalTab {
   defaultTitle: string;
   customTitle: boolean;
   command: string;
+  createOpts?: Omit<CreateTerminalTabOptions, "cols" | "rows">;
   running: boolean;
   exitCode: number | null;
   session: PtySession;
@@ -132,6 +133,15 @@ export async function createTerminalTab(
     defaultTitle,
     customTitle: Boolean(opts?.label?.trim()),
     command: session.command,
+    createOpts: opts
+      ? {
+          command: opts.command,
+          args: opts.args ? [...opts.args] : undefined,
+          cwd: opts.cwd,
+          env: opts.env ? { ...opts.env } : undefined,
+          label: opts.label,
+        }
+      : undefined,
     running: true,
     exitCode: null,
     session,
@@ -156,13 +166,22 @@ export async function restartTerminalTab(
   detachTabListeners(previous);
   previous.session.kill();
 
-  const session = await host.pty.create({ cols, rows });
+  const session = await host.pty.create({
+    command: previous.createOpts?.command,
+    args: previous.createOpts?.args,
+    cwd: previous.createOpts?.cwd,
+    env: previous.createOpts?.env,
+    label: previous.createOpts?.label,
+    cols,
+    rows,
+  });
   const next: TerminalTab = {
     id: session.id,
     title: previous.customTitle ? previous.title : previous.defaultTitle,
     defaultTitle: previous.defaultTitle,
     customTitle: previous.customTitle,
     command: session.command,
+    createOpts: previous.createOpts,
     running: true,
     exitCode: null,
     session,

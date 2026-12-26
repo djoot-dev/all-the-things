@@ -367,10 +367,16 @@ export async function runScript(scriptId: string): Promise<void> {
     ];
     activeUnsubs.set(scriptId, unsubs);
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     item.status = "error";
     item.durationMs = Date.now() - (item.startedAt ?? Date.now());
-    appendLog(item, "stderr", err instanceof Error ? err.message : String(err));
+    appendLog(item, "stderr", message);
     updateHomeCard();
+    host.ui.notify({
+      level: "error",
+      title: `Could not start script: ${item.script.name}`,
+      body: message,
+    });
   }
 }
 

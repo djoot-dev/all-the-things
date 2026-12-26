@@ -34,6 +34,7 @@ const step = ref(0);
 const workspaceName = ref("");
 const linkedPath = ref("");
 const workspaceError = ref<string | null>(null);
+const applyError = ref<string | null>(null);
 const selectedPluginIds = ref<Set<string>>(new Set());
 const applying = ref(false);
 
@@ -171,6 +172,7 @@ async function finish() {
   if (applying.value) return;
   applying.value = true;
   workspaceError.value = null;
+  applyError.value = null;
 
   try {
     const trimmedName = workspaceName.value.trim();
@@ -199,7 +201,10 @@ async function finish() {
     }
 
     const persisted = await shell.setPluginsEnabled(enabledIds, disabledIds);
-    if (!persisted) return;
+    if (!persisted) {
+      applyError.value = "Could not save plugin selection. Please try again.";
+      return;
+    }
 
     for (const id of enabledIds) {
       const record = runtime.registry.records.get(id);
@@ -227,6 +232,13 @@ async function finish() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (!shell.onboardingOpen) return;
+  if (
+    shell.pendingTrustPlugins.length > 0 ||
+    shell.commandPaletteOpen ||
+    shell.addPluginModalOpen
+  ) {
+    return;
+  }
   if (e.key === "Escape" && !shell.onboardingIsFirstRun) {
     e.preventDefault();
     void skip();
@@ -246,6 +258,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
         role="dialog"
         aria-modal="true"
         aria-label="Welcome to All the Things"
+        @click.self="!shell.onboardingIsFirstRun && void skip()"
       >
         <div
           class="att-modal-panel flex max-h-[min(640px,90vh)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated shadow-2xl"
@@ -281,6 +294,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               v-for="(item, idx) in STEPS"
               :key="item.id"
               type="button"
+              :aria-current="step === idx ? 'step' : undefined"
               class="flex items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
               :class="
                 step === idx
@@ -504,19 +518,19 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   <div class="flex items-center gap-3">
                     <div class="flex shrink-0 items-center gap-1">
                       <span
-                        class="h-4 w-4 rounded-sm border border-black/15"
+                        class="h-4 w-4 rounded-sm border border-border-subtle"
                         :style="{ backgroundColor: meta.swatches.base }"
                       />
                       <span
-                        class="h-4 w-4 rounded-sm border border-black/15"
+                        class="h-4 w-4 rounded-sm border border-border-subtle"
                         :style="{ backgroundColor: meta.swatches.elevated }"
                       />
                       <span
-                        class="h-4 w-4 rounded-sm border border-black/15"
+                        class="h-4 w-4 rounded-sm border border-border-subtle"
                         :style="{ backgroundColor: meta.swatches.accent }"
                       />
                       <span
-                        class="h-4 w-4 rounded-sm border border-black/15"
+                        class="h-4 w-4 rounded-sm border border-border-subtle"
                         :style="{ backgroundColor: meta.swatches.text }"
                       />
                     </div>
@@ -537,6 +551,14 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           </div>
 
           <!-- Footer -->
+          <p
+            v-if="applyError"
+            role="alert"
+            class="border-t border-status-error/30 bg-status-error/10 px-6 py-2 text-xs text-status-error"
+          >
+            {{ applyError }}
+          </p>
+
           <footer class="flex items-center justify-between gap-3 border-t border-border-subtle px-6 py-3.5">
             <button
               type="button"

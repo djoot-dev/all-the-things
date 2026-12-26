@@ -9,15 +9,19 @@ const shell = useShellStore();
   <div
     role="region"
     aria-label="Notifications"
-    aria-live="polite"
-    class="pointer-events-none fixed right-4 bottom-10 z-40 flex flex-col gap-2"
+    class="pointer-events-none fixed right-4 bottom-10 z-[60] flex flex-col gap-2"
   >
     <TransitionGroup name="att-toast">
       <div
         v-for="toast in shell.toasts"
         :key="toast.id"
         :role="toast.level === 'error' ? 'alert' : 'status'"
+        :aria-live="toast.level === 'error' ? 'assertive' : 'polite'"
         class="pointer-events-auto relative flex w-80 items-start justify-between gap-2.5 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated p-3 pl-3.5 shadow-xl"
+        @mouseenter="shell.setToastPaused(toast.id, true)"
+        @mouseleave="shell.setToastPaused(toast.id, false)"
+        @focusin="shell.setToastPaused(toast.id, true)"
+        @focusout="shell.setToastPaused(toast.id, false)"
       >
         <span
           class="absolute top-0 bottom-0 left-0 w-[3px]"
@@ -55,12 +59,12 @@ const shell = useShellStore();
             >
               {{ toast.title }}
             </div>
-            <p v-if="toast.body" class="mt-0.5 text-xs text-text-muted">{{ toast.body }}</p>
+            <p v-if="toast.body" class="mt-0.5 text-xs break-words text-text-muted">{{ toast.body }}</p>
           </div>
         </div>
         <button
           type="button"
-          class="shrink-0 rounded p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
           aria-label="Dismiss notification"
           @click="shell.dismissToast(toast.id)"
         >
@@ -72,6 +76,10 @@ const shell = useShellStore();
             'bg-status-error': toast.level === 'error',
             'bg-status-warn': toast.level === 'warn',
             'bg-accent': toast.level === 'info',
+          }"
+          :style="{
+            animationDuration: `${toast.durationMs}ms`,
+            animationPlayState: toast.paused ? 'paused' : 'running',
           }"
           aria-hidden="true"
         />

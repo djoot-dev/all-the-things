@@ -56,17 +56,20 @@ function fuzzyScore(text: string, q: string): number {
 
 const allItems = computed<PaletteItem[]>(() => {
   const sidebarOrder = runtime.registry.sidebarItems();
-  const pluginEntries: PaletteItem[] = runtime.registry.list().map((r) => {
-    const slotIdx = sidebarOrder.findIndex((s) => s.manifest.id === r.manifest.id);
-    return {
-      id: `nav:${r.manifest.id}`,
-      label: `Open ${r.manifest.name}`,
-      group: "Modules",
-      icon: resolvePluginIcon(r.manifest.icon),
-      shortcut: slotIdx >= 0 && slotIdx < 8 ? `${modKey}${slotIdx + 2}` : undefined,
-      run: () => void router.push(`/p/${r.manifest.id}`),
-    };
-  });
+  const pluginEntries: PaletteItem[] = runtime.registry
+    .list()
+    .filter((r) => r.status !== "disabled")
+    .map((r) => {
+      const slotIdx = sidebarOrder.findIndex((s) => s.manifest.id === r.manifest.id);
+      return {
+        id: `nav:${r.manifest.id}`,
+        label: `Open ${r.manifest.name}`,
+        group: "Modules",
+        icon: resolvePluginIcon(r.manifest.icon),
+        shortcut: slotIdx >= 0 && slotIdx < 8 ? `${modKey}${slotIdx + 2}` : undefined,
+        run: () => void router.push(`/p/${r.manifest.id}`),
+      };
+    });
   const cmdEntries: PaletteItem[] = runtime.commands.list().map((c) => ({
     id: c.id,
     label: c.title,
@@ -119,7 +122,7 @@ const allItems = computed<PaletteItem[]>(() => {
     },
     {
       id: "shell:cycle-theme",
-      label: "Switch Theme",
+      label: "Cycle Theme",
       group: "Shell",
       icon: Palette,
       run: () => shell.cycleTheme(),
@@ -207,6 +210,7 @@ function onKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     shell.commandPaletteOpen = !shell.commandPaletteOpen;
   } else if (e.key === "Escape" && shell.commandPaletteOpen) {
+    if (shell.pendingTrustPlugins.length > 0) return;
     close();
   }
 }

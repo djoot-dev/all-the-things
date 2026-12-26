@@ -105,8 +105,13 @@ async function handleNewTab() {
     await attachTab(tab);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errorText.value = "Desktop runtime required for live PTY";
-    term.writeln(`\x1b[33m[preview]\x1b[0m ${msg}`);
+    errorText.value = msg;
+    host.ui.notify({
+      level: "error",
+      title: "Failed to start terminal",
+      body: msg,
+    });
+    term.writeln(`\x1b[33m[error]\x1b[0m ${msg}`);
   }
 }
 
@@ -123,9 +128,23 @@ async function handleRestartActive() {
     await attachTab(next ?? undefined);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errorText.value = "Desktop runtime required for live PTY";
-    term.writeln(`\x1b[33m[preview]\x1b[0m ${msg}`);
+    errorText.value = msg;
+    host.ui.notify({
+      level: "error",
+      title: "Failed to restart terminal",
+      body: msg,
+    });
+    term.writeln(`\x1b[33m[error]\x1b[0m ${msg}`);
   }
+}
+
+function cycleTab(currentId: string, delta: -1 | 1) {
+  const list = terminalTabs.value;
+  if (list.length <= 1) return;
+  const idx = list.findIndex((t) => t.id === currentId);
+  if (idx === -1) return;
+  const next = list[(idx + delta + list.length) % list.length];
+  if (next) void selectTab(next.id);
 }
 
 async function handleCloseTab(tabId: string) {
@@ -244,6 +263,8 @@ onBeforeUnmount(() => {
           @click="selectTab(tab.id)"
           @keydown.enter.prevent="selectTab(tab.id)"
           @keydown.space.prevent="selectTab(tab.id)"
+          @keydown.arrow-left.prevent="cycleTab(tab.id, -1)"
+          @keydown.arrow-right.prevent="cycleTab(tab.id, 1)"
         >
           <span
             class="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -273,7 +294,7 @@ onBeforeUnmount(() => {
           </span>
           <button
             type="button"
-            class="ml-0.5 rounded p-0.5 text-text-muted opacity-60 hover:bg-surface-hover hover:text-text-primary hover:opacity-100"
+            class="ml-0.5 flex h-5 w-5 items-center justify-center rounded text-text-muted opacity-60 hover:bg-surface-hover hover:text-text-primary hover:opacity-100"
             title="Close terminal"
             :aria-label="`Close ${tab.title}`"
             @click.stop="handleCloseTab(tab.id)"
@@ -294,11 +315,15 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
-        <span class="hidden max-w-52 truncate text-xs text-text-muted sm:inline">
+        <span
+          class="hidden max-w-52 truncate text-xs text-text-muted sm:inline"
+          :title="statusText"
+        >
           {{ statusText }}
         </span>
         <button
           type="button"
+          title="Restart active terminal"
           class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary hover:bg-surface-hover"
           @click="handleRestartActive"
         >
@@ -310,9 +335,16 @@ onBeforeUnmount(() => {
 
     <div
       v-if="terminalTabs.length === 0"
-      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-term-bg text-sm text-text-muted"
+      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-term-bg p-6 text-center text-sm text-text-muted"
     >
       <p>No active terminal sessions.</p>
+      <p
+        v-if="errorText"
+        role="alert"
+        class="max-w-md rounded-md border border-status-error/30 bg-status-error/10 px-3 py-2 font-mono text-xs break-words text-status-error"
+      >
+        {{ errorText }}
+      </p>
       <button
         type="button"
         class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary hover:bg-surface-hover"

@@ -52,7 +52,7 @@ onBeforeUnmount(disarm);
   <button
     type="button"
     :disabled="disabled"
-    :title="armed ? `Click again to ${confirmLabel.toLowerCase()}` : title"
+    :title="armed ? 'Click again to confirm (or press Escape to cancel)' : title"
     :aria-label="ariaLabel ?? (armed ? confirmLabel : label)"
     class="inline-flex items-center justify-center gap-1 rounded-md border transition-all duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
     :class="[
@@ -62,6 +62,7 @@ onBeforeUnmount(disarm);
         : 'border-border-subtle bg-surface-elevated text-text-muted hover:border-status-error/40 hover:bg-surface-hover hover:text-status-error',
     ]"
     @click.stop="onClick"
+    @keydown.escape.stop.prevent="disarm"
     @blur="disarm"
   >
     <slot v-if="!armed" name="icon" />
