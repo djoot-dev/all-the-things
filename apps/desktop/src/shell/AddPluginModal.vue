@@ -612,6 +612,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           <div v-if="availableTags.length > 0" class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
+              :aria-pressed="selectedTag === null"
               class="rounded-full border px-2.5 py-0.5 text-[11px] transition-colors"
               :class="
                 selectedTag === null
@@ -626,6 +627,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               v-for="tag in availableTags"
               :key="tag"
               type="button"
+              :aria-pressed="selectedTag === tag"
               class="rounded-full border px-2.5 py-0.5 text-[11px] transition-colors"
               :class="
                 selectedTag === tag

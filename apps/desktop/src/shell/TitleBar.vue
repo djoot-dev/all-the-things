@@ -200,7 +200,7 @@ onUnmounted(() => {
           :aria-label="`Switch workspace (current: ${shell.workspace.name})`"
           @click="menuOpen = !menuOpen"
         >
-          <span class="max-w-40 truncate">{{ shell.workspace.name }}</span>
+          <span class="max-w-40 truncate" :title="shell.workspace.name">{{ shell.workspace.name }}</span>
           <ChevronDown class="h-3 w-3 text-text-muted" aria-hidden="true" />
         </button>
 
@@ -219,12 +219,14 @@ onUnmounted(() => {
               v-for="ws in shell.workspaces"
               :key="ws.id"
               type="button"
+              role="menuitemradio"
+              :aria-checked="ws.id === shell.activeWorkspaceId"
               class="flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
               :class="ws.id === shell.activeWorkspaceId ? 'text-text-primary' : 'text-text-muted'"
               @click="void selectWorkspace(ws.id)"
             >
-              <span class="truncate">{{ ws.name }}</span>
-              <Check v-if="ws.id === shell.activeWorkspaceId" class="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span class="truncate" :title="ws.name">{{ ws.name }}</span>
+              <Check v-if="ws.id === shell.activeWorkspaceId" class="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
             </button>
           </div>
 

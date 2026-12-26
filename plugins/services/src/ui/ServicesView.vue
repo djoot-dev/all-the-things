@@ -103,7 +103,19 @@ onMounted(() => {
           ? `${runningServices} of ${totalServices} running across ${serviceState.groups.length} group${serviceState.groups.length === 1 ? '' : 's'}`
           : 'Manage local workspace services and logs'
       "
-    />
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-hover active:scale-[0.98]"
+          title="Reload services and refresh ports"
+          @click="void loadServices()"
+        >
+          <RotateCw class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Refresh</span>
+        </button>
+      </template>
+    </PageHeader>
 
     <EmptyState
       v-if="serviceState.groups.length === 0"
