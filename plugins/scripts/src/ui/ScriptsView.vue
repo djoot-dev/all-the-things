@@ -307,7 +307,8 @@ function logText(item: ManagedScript): string {
               />
               <button
                 type="button"
-                class="inline-flex items-center gap-1 hover:text-text-primary"
+                class="inline-flex items-center gap-1 hover:text-status-error"
+                title="Clear logs"
                 @click="clearScriptLogs(item.script.id)"
               >
                 <Trash2 class="h-3 w-3" />

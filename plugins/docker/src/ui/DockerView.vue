@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
             class="h-1.5 w-1.5 shrink-0 rounded-full"
             :class="streamActive ? 'bg-status-ok animate-pulse' : 'bg-text-muted/50'"
           />
-          <span class="truncate font-medium">{{ outputTitle }}</span>
+          <span class="truncate font-medium" :title="outputTitle">{{ outputTitle }}</span>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
           <CopyButton

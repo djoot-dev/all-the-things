@@ -243,7 +243,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               aria-label="Search commands and modules"
               aria-expanded="true"
               aria-controls="command-palette-list"
-              :aria-activedescendant="items[activeIndex] ? `cmd-${items[activeIndex]!.id}` : undefined"
+              :aria-activedescendant="items[activeIndex] ? `cmd-${items[activeIndex]!.id.replace(/[^a-zA-Z0-9_-]/g, '-')}` : undefined"
               placeholder="Type a command or module name..."
               class="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
               @keydown="onInputKeyDown"
@@ -264,6 +264,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           >
             <div
               v-if="items.length === 0"
+              role="status"
+              aria-live="polite"
               class="px-3 py-8 text-center text-xs text-text-muted"
             >
               No matching commands for "{{ query }}"
@@ -281,7 +283,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               </div>
               <button
                 v-for="{ item, flatIndex } in section.items"
-                :id="`cmd-${item.id}`"
+                :id="`cmd-${item.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`"
                 :key="item.id"
                 :data-cmd-index="flatIndex"
                 type="button"
@@ -303,7 +305,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     :class="flatIndex === activeIndex ? 'text-accent' : 'text-text-muted'"
                     aria-hidden="true"
                   />
-                  <span class="truncate font-medium">{{ item.label }}</span>
+                  <span class="truncate font-medium" :title="item.label">{{ item.label }}</span>
                 </span>
                 <span class="flex shrink-0 items-center gap-2 text-[11px] text-text-muted">
                   <kbd
@@ -329,7 +331,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               <span><kbd class="font-mono">↑↓</kbd> navigate</span>
               <span><kbd class="font-mono">↵</kbd> select</span>
             </span>
-            <span>{{ items.length }} command{{ items.length === 1 ? "" : "s" }}</span>
+            <span role="status" aria-live="polite">{{ items.length }} command{{ items.length === 1 ? "" : "s" }}</span>
           </div>
         </div>
       </div>

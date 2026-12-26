@@ -393,12 +393,16 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   >
                     {{ linkedPath }}
                   </p>
-                  <p v-else class="mt-2 truncate font-mono text-[11px] text-text-muted">
+                  <p
+                    v-else
+                    class="mt-2 truncate font-mono text-[11px] text-text-muted"
+                    :title="shell.workspace.path"
+                  >
                     Current: {{ shell.workspace.path }}
                   </p>
                 </div>
 
-                <p v-if="workspaceError" class="text-xs text-status-error">
+                <p v-if="workspaceError" role="alert" class="text-xs text-status-error">
                   {{ workspaceError }}
                 </p>
               </div>

@@ -96,7 +96,11 @@ const filteredSections = computed(() => {
             {{ view.badge.label }}
           </span>
         </div>
-        <p v-if="view.subtitle ?? manifest.description" class="mt-0.5 truncate text-xs text-text-muted">
+        <p
+          v-if="view.subtitle ?? manifest.description"
+          class="mt-0.5 truncate text-xs text-text-muted"
+          :title="view.subtitle ?? manifest.description"
+        >
           {{ view.subtitle ?? manifest.description }}
         </p>
       </div>
@@ -107,6 +111,7 @@ const filteredSections = computed(() => {
           <input
             v-model="query"
             type="text"
+            :aria-label="view.searchPlaceholder ?? 'Filter items'"
             :placeholder="view.searchPlaceholder ?? 'Filter…'"
             class="w-48 rounded-md border border-border-subtle bg-surface-elevated py-1 pl-8 pr-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
