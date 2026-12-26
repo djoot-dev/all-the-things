@@ -155,7 +155,7 @@ onMounted(() => {
             :key="item.config.id"
             class="flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-base px-3 py-2.5 text-xs"
           >
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span
@@ -255,22 +255,25 @@ onMounted(() => {
             </div>
 
             <div v-if="item.ports.length > 0" class="flex flex-wrap items-center gap-1.5 pl-4">
-              <span
+              <button
                 v-for="port in item.ports"
                 :key="port"
-                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px]"
+                type="button"
+                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] transition-colors"
                 :class="
                   serviceState.openPorts[port]
-                    ? 'bg-status-ok/15 text-status-ok'
-                    : 'border border-border-subtle text-text-muted'
+                    ? 'bg-status-ok/15 text-status-ok hover:bg-status-ok/25'
+                    : 'border border-border-subtle text-text-muted hover:text-text-primary'
                 "
+                :title="`Open http://localhost:${port}`"
+                @click="openExternal(`http://localhost:${port}`)"
               >
                 <span
                   class="h-1.5 w-1.5 rounded-full"
                   :class="serviceState.openPorts[port] ? 'bg-status-ok' : 'bg-text-muted/50'"
                 />
                 :{{ port }}
-              </span>
+              </button>
             </div>
 
             <div
@@ -327,7 +330,7 @@ onMounted(() => {
                 <div
                   v-for="(line, idx) in item.logs"
                   :key="idx"
-                  class="whitespace-pre-wrap break-all"
+                  class="whitespace-pre-wrap break-words"
                   :class="line.stream === 'stderr' ? 'text-status-error' : ''"
                 >{{ line.text }}</div>
               </div>

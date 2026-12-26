@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ConfirmButton, PageHeader } from "@all-the-things/ui";
+import { ConfirmButton, CopyButton, PageHeader } from "@all-the-things/ui";
 import {
   Container,
   ExternalLink,
@@ -219,15 +219,25 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <label class="relative hidden items-center sm:flex">
+          <label class="relative flex items-center">
             <Search class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-text-muted" />
             <input
               v-model="searchQuery"
               type="text"
               aria-label="Filter containers"
               placeholder="Filter containers…"
-              class="h-8 w-44 rounded-md border border-border-subtle bg-surface-elevated pl-8 pr-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              class="h-8 w-36 rounded-md border border-border-subtle bg-surface-elevated pl-8 pr-6 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none sm:w-44"
+              @keydown.escape="searchQuery = ''"
             />
+            <button
+              v-if="searchQuery"
+              type="button"
+              class="absolute right-1.5 rounded p-0.5 text-text-muted hover:text-text-primary"
+              aria-label="Clear container filter"
+              @click="searchQuery = ''"
+            >
+              <X class="h-3 w-3" />
+            </button>
           </label>
 
           <button
@@ -488,8 +498,12 @@ onBeforeUnmount(() => {
                       ? 'border-accent/40 bg-accent/15 text-accent'
                       : 'border-border-subtle bg-surface-base text-text-muted hover:bg-surface-hover hover:text-text-primary'
                   "
-                  title="View logs"
-                  @click="streamContainerLogs(container)"
+                  :title="activeLogContainerId === container.id && outputMode === 'logs' ? 'Close logs' : 'View logs'"
+                  @click="
+                    activeLogContainerId === container.id && outputMode === 'logs'
+                      ? closeOutputPane()
+                      : streamContainerLogs(container)
+                  "
                 >
                   <ScrollText class="h-3 w-3" />
                   Logs
@@ -540,15 +554,31 @@ onBeforeUnmount(() => {
           />
           <span class="truncate font-medium">{{ outputTitle }}</span>
         </div>
-        <button
-          type="button"
-          class="inline-flex h-6 w-6 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-          title="Close output"
-          aria-label="Close output drawer"
-          @click="closeOutputPane()"
-        >
-          <X class="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <CopyButton
+            :text="outputLines.join('\n')"
+            title="Copy output"
+          />
+          <button
+            type="button"
+            class="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+            title="Clear output"
+            aria-label="Clear output"
+            @click="outputLines.length = 0"
+          >
+            <Trash2 class="h-3 w-3" aria-hidden="true" />
+            <span>Clear</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-6 w-6 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+            title="Close output (Esc)"
+            aria-label="Close output drawer"
+            @click="closeOutputPane()"
+          >
+            <X class="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <pre
         ref="outputEl"

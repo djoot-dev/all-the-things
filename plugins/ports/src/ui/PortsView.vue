@@ -7,6 +7,7 @@ import {
   RotateCw,
   Search,
   Skull,
+  X,
 } from "@lucide/vue";
 import { useHost } from "@djoot-dev/all-the-things-sdk";
 import {
@@ -112,9 +113,18 @@ onUnmounted(() => {
 
     <div
       v-if="portsState.error"
-      class="rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 font-mono text-xs text-status-error"
+      role="alert"
+      class="flex items-start justify-between gap-3 rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 text-xs text-status-error"
     >
-      {{ portsState.error }}
+      <span class="min-w-0 font-mono break-words">{{ portsState.error }}</span>
+      <button
+        type="button"
+        class="shrink-0 rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+        aria-label="Dismiss error"
+        @click="portsState.error = ''"
+      >
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -125,8 +135,18 @@ onUnmounted(() => {
           type="text"
           aria-label="Filter ports by port, process, or PID"
           placeholder="Filter by port, process, or PID..."
-          class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-7 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          @keydown.escape="query = ''"
         />
+        <button
+          v-if="query"
+          type="button"
+          class="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text-primary"
+          aria-label="Clear port filter"
+          @click="query = ''"
+        >
+          <X class="h-3 w-3" aria-hidden="true" />
+        </button>
       </div>
 
       <form class="flex items-center gap-1.5" @submit.prevent="runProbe()">
@@ -185,6 +205,7 @@ onUnmounted(() => {
               <span>:{{ entry.port }}</span>
               <span
                 v-if="duplicatePorts.has(entry.port)"
+                title="Multiple sockets or PIDs are bound to this port (e.g. IPv4 and IPv6)"
                 class="ml-1.5 rounded bg-status-warn/15 px-1.5 py-0.5 font-sans text-[10px] text-status-warn"
               >
                 shared
