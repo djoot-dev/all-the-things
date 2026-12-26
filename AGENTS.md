@@ -90,3 +90,7 @@ Each plugin provides a `PluginManifest` and `DevHubPlugin` entry point:
 - `bun run test` — Run the Bun test suite (`apps/desktop/tests`, `packages/plugin-sdk/tests`, and plugin parser tests).
 - `bun run typecheck` — Typecheck all workspaces using TypeScript 7 (`@vue/content-mapper`).
 - `bun run docs:build` — Regenerate TypeDoc SDK API docs and build the VitePress site (run after public SDK changes).
+
+## Git & Release Workflow
+
+- **Use pull requests into `main`:** Do all meaningful work on a branch and merge it into `main` via a pull request instead of pushing directly to `main`. `.github/workflows/release.yml` calls GitHub's `releases/generate-notes` API, so merged PRs (with clear titles/descriptions) are what produce useful release notes.
