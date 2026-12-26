@@ -782,7 +782,19 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   </button>
                 </div>
 
-                <div v-if="allSecretKeys.length > 0" class="space-y-1.5">
+                <div
+                  v-if="secretsLoading && allSecretKeys.length === 0"
+                  class="rounded-md border border-border-subtle bg-surface-elevated/50 px-3 py-3 text-center text-xs text-text-muted"
+                >
+                  Checking keychain secrets...
+                </div>
+                <div
+                  v-else-if="allSecretKeys.length === 0"
+                  class="rounded-md border border-dashed border-border-subtle bg-surface-elevated/40 px-3 py-3 text-center text-xs text-text-muted"
+                >
+                  No secrets stored or referenced in this workspace yet.
+                </div>
+                <div v-else class="space-y-1.5">
                   <div
                     v-for="rawKey in allSecretKeys"
                     :key="rawKey"
@@ -790,7 +802,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   >
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex min-w-0 items-center gap-2">
-                        <code class="truncate font-mono text-text-primary">{{ rawKey }}</code>
+                        <code class="truncate font-mono text-text-primary" :title="rawKey">{{ rawKey }}</code>
                         <span
                           class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
                           :class="
@@ -809,8 +821,9 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         />
                         <button
                           type="button"
-                          class="rounded border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] text-text-primary transition-colors hover:bg-surface-hover"
+                          class="rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-[11px] text-text-primary transition-colors hover:bg-surface-hover"
                           :disabled="secretBusyKey === rawKey"
+                          :aria-label="`${secretPresence[rawKey] ? 'Update' : 'Set'} secret ${rawKey}`"
                           @click="
                             editingSecretKey = editingSecretKey === rawKey ? null : rawKey;
                             editingSecretValue = '';
@@ -822,6 +835,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                           v-if="secretPresence[rawKey]"
                           label="Remove"
                           confirm-label="Delete?"
+                          :aria-label="`Remove secret ${rawKey}`"
                           :disabled="secretBusyKey === rawKey"
                           @confirm="void deleteSecret(rawKey)"
                         />
@@ -837,6 +851,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         v-model="editingSecretValue"
                         type="password"
                         autocomplete="off"
+                        :aria-label="`New value for secret ${rawKey}`"
                         placeholder="Enter secret value..."
                         class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-base px-2.5 py-1 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                       />
@@ -859,6 +874,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     v-model="newSecretKey"
                     type="text"
                     autocomplete="off"
+                    aria-label="New secret name"
                     placeholder="SECRET_NAME"
                     class="w-40 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                   />
@@ -866,6 +882,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     v-model="newSecretValue"
                     type="password"
                     autocomplete="off"
+                    aria-label="New secret value"
                     placeholder="Secret value (stored in OS keychain)"
                     class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                   />
@@ -942,18 +959,21 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-accent"
                     aria-hidden="true"
                   />
-                  <div class="flex items-center justify-between gap-3 p-3.5">
-                    <div class="flex min-w-0 items-center gap-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                    <div class="flex min-w-0 flex-1 items-center gap-2.5">
                       <GripVertical
                         class="h-4 w-4 shrink-0 cursor-grab text-text-muted/60 active:cursor-grabbing"
                         aria-hidden="true"
                       />
                       <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                          <span class="text-xs font-semibold text-text-primary">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span
+                            class="truncate text-xs font-semibold text-text-primary"
+                            :title="record.manifest.name"
+                          >
                             {{ record.manifest.name }}
                           </span>
-                          <span class="font-mono text-[10px] text-text-muted">
+                          <span class="shrink-0 font-mono text-[10px] text-text-muted">
                             v{{ record.manifest.version }}
                           </span>
                           <span
@@ -982,7 +1002,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                             {{ record.status }}
                           </span>
                         </div>
-                        <p class="mt-0.5 truncate text-[11px] text-text-muted">
+                        <p
+                          class="mt-0.5 truncate text-[11px] text-text-muted"
+                          :title="record.manifest.description"
+                        >
                           {{ record.manifest.description }}
                         </p>
                       </div>
@@ -1012,6 +1035,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                         v-if="record.settings && record.status !== 'disabled'"
                         type="button"
                         :aria-expanded="activePluginSettingsId === record.manifest.id"
+                        :aria-label="`${activePluginSettingsId === record.manifest.id ? 'Hide' : 'Configure'} ${record.manifest.name} settings`"
                         class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
                         @click="
                           activePluginSettingsId =
@@ -1024,6 +1048,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                       </button>
                       <button
                         type="button"
+                        :aria-label="`${record.status === 'disabled' ? 'Enable' : 'Disable'} ${record.manifest.name}`"
                         class="rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-surface-hover"
                         :class="
                           record.status === 'disabled'
@@ -1132,7 +1157,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               <div class="space-y-4">
                 <div class="rounded-lg border border-border-subtle bg-surface-base p-4">
                   <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1" aria-live="polite">
                       <p class="text-xs font-semibold text-text-primary">
                         All the Things<template v-if="updates.appVersion"> v{{ updates.appVersion }}</template>
                       </p>

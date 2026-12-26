@@ -146,9 +146,18 @@ onBeforeUnmount(() => {
 
     <div
       v-if="gitState.error"
-      class="rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 font-mono text-xs text-status-error"
+      role="alert"
+      class="flex items-start justify-between gap-3 rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 text-xs text-status-error"
     >
-      {{ gitState.error }}
+      <span class="min-w-0 font-mono break-words">{{ gitState.error }}</span>
+      <button
+        type="button"
+        class="shrink-0 rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+        aria-label="Dismiss error"
+        @click="gitState.error = ''"
+      >
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
     </div>
 
     <div
@@ -206,11 +215,12 @@ onBeforeUnmount(() => {
           <div v-if="stagedFiles.length === 0" class="px-4 py-4 text-xs text-text-muted">
             No staged changes.
           </div>
-          <ul v-else class="divide-y divide-border-subtle">
+          <ul v-else class="max-h-72 divide-y divide-border-subtle overflow-y-auto">
             <li
               v-for="file in stagedFiles"
               :key="`staged:${file.path}`"
               class="flex items-center justify-between gap-2 px-4 py-2 text-xs hover:bg-surface-hover/60"
+              :class="gitState.selectedDiff?.staged && gitState.selectedDiff.path === file.path ? 'bg-accent/10' : ''"
             >
               <button
                 type="button"
@@ -253,11 +263,12 @@ onBeforeUnmount(() => {
           <div v-if="unstagedFiles.length === 0" class="px-4 py-4 text-xs text-text-muted">
             Working tree clean.
           </div>
-          <ul v-else class="divide-y divide-border-subtle">
+          <ul v-else class="max-h-72 divide-y divide-border-subtle overflow-y-auto">
             <li
               v-for="file in unstagedFiles"
               :key="`unstaged:${file.path}`"
               class="flex items-center justify-between gap-2 px-4 py-2 text-xs hover:bg-surface-hover/60"
+              :class="!gitState.selectedDiff?.staged && gitState.selectedDiff?.path === file.path ? 'bg-accent/10' : ''"
             >
               <button
                 type="button"
@@ -389,6 +400,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="shrink-0 rounded border border-border-subtle bg-surface-base px-2 py-1 text-[11px] text-text-primary hover:bg-surface-hover"
+                :title="`Apply and remove ${stash.ref} from stash`"
                 @click="gitStashPop(stash.ref)"
               >
                 Pop

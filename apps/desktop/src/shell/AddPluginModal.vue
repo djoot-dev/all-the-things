@@ -17,6 +17,7 @@ import {
   X,
 } from "@lucide/vue";
 import type { Capability } from "@djoot-dev/all-the-things-sdk";
+import { ConfirmButton } from "@all-the-things/ui";
 import { RUNTIME_KEY } from "../core/runtime";
 import { loadExternalPlugin, type DiscoveredPlugin } from "../core/external-plugins";
 import {
@@ -145,10 +146,18 @@ function removeRegistry(url: string) {
 }
 
 async function openHomepage(url: string) {
-  if (isTauriRuntime()) {
-    await openUrl(url);
-  } else {
-    window.open(url, "_blank", "noopener,noreferrer");
+  try {
+    if (isTauriRuntime()) {
+      await openUrl(url);
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  } catch (err) {
+    shell.pushToast("shell", {
+      level: "error",
+      title: "Could not open homepage",
+      body: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 
@@ -376,13 +385,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
         v-if="shell.addPluginModalOpen"
         role="dialog"
         aria-modal="true"
-        aria-label="New Plugin"
+        aria-label="Add Plugin"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
         @click.self="close"
       >
         <form
-          class="att-modal-panel flex w-full flex-col gap-4 rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl transition-[max-width]"
-          :class="mode === 'browse' ? 'max-w-2xl' : 'max-w-lg'"
+          class="att-modal-panel flex max-h-[88vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-xl border border-border-subtle bg-surface-elevated p-5 shadow-2xl"
           @submit.prevent="mode !== 'browse' && void submit()"
         >
         <div class="flex items-center justify-between gap-2">
@@ -400,9 +408,15 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           </button>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-surface-base p-1 text-xs">
+        <div
+          role="tablist"
+          aria-label="Add plugin mode"
+          class="grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-surface-base p-1 text-xs"
+        >
           <button
             type="button"
+            role="tab"
+            :aria-selected="mode === 'browse'"
             class="inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors"
             :class="
               mode === 'browse'
@@ -416,6 +430,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           </button>
           <button
             type="button"
+            role="tab"
+            :aria-selected="mode === 'install'"
             class="inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors"
             :class="
               mode === 'install'
@@ -429,6 +445,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
           </button>
           <button
             type="button"
+            role="tab"
+            :aria-selected="mode === 'create'"
             class="inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors"
             :class="
               mode === 'create'
@@ -452,14 +470,22 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               <input
                 v-model="catalogQuery"
                 type="search"
+                aria-label="Search plugins, tags, authors"
                 placeholder="Search plugins, tags, authors..."
                 class="w-full rounded-md border border-border-subtle bg-surface-base py-1.5 pl-8 pr-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
-            <div class="inline-flex rounded-md border border-border-subtle bg-surface-base p-0.5 text-[11px]">
+            <div
+              role="group"
+              aria-label="Install target scope"
+              title="Choose whether catalog installs go into Personal or Workspace plugins"
+              class="inline-flex rounded-md border border-border-subtle bg-surface-base p-0.5 text-[11px]"
+            >
               <button
                 type="button"
+                :aria-pressed="scope === 'user'"
+                title="Install into personal user plugins folder"
                 class="rounded px-2 py-1 font-medium transition-colors"
                 :class="
                   scope === 'user'
@@ -472,6 +498,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               </button>
               <button
                 type="button"
+                :aria-pressed="scope === 'workspace'"
+                title="Install into current workspace .all-the-things/plugins folder"
                 class="rounded px-2 py-1 font-medium transition-colors"
                 :class="
                   scope === 'workspace'
@@ -491,7 +519,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               @click="registriesOpen = !registriesOpen"
             >
               <span>Registries</span>
-              <span class="rounded bg-surface-elevated px-1.5 py-0.2 font-mono text-[10px]">
+              <span class="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px]">
                 {{ effectiveRegistries.length }}
               </span>
             </button>
@@ -536,18 +564,20 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                       {{ reg.origin }}
                     </span>
                   </div>
-                  <div class="truncate font-mono text-[11px] text-text-muted">{{ reg.url }}</div>
+                  <div class="truncate font-mono text-[11px] text-text-muted" :title="reg.url">{{ reg.url }}</div>
                 </div>
-                <button
+                <ConfirmButton
                   v-if="reg.origin === 'user'"
-                  type="button"
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-status-error"
+                  size="xs"
+                  confirm-label="Remove?"
                   title="Remove registry"
-                  aria-label="Remove registry"
-                  @click="removeRegistry(reg.url)"
+                  :aria-label="`Remove registry ${reg.name || reg.url}`"
+                  @confirm="removeRegistry(reg.url)"
                 >
-                  <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                  <template #icon>
+                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                  </template>
+                </ConfirmButton>
               </div>
             </div>
 
@@ -555,12 +585,15 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
               <input
                 v-model="newRegistryName"
                 type="text"
+                aria-label="Registry name (optional)"
                 placeholder="Name (optional)"
                 class="w-full rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none sm:w-36"
+                @keydown.enter.prevent="addRegistry"
               />
               <input
                 v-model="newRegistryUrl"
                 type="text"
+                aria-label="Registry URL or local path"
                 placeholder="https://.../plugins.json or local path"
                 class="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                 @keydown.enter.prevent="addRegistry"
@@ -690,8 +723,9 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                   <button
                     v-if="entry.homepage"
                     type="button"
-                    class="inline-flex items-center gap-0.5 text-[10px] text-text-muted hover:text-text-primary"
+                    class="inline-flex h-6 w-6 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary"
                     title="Open homepage"
+                    :aria-label="`Open homepage for ${entry.name}`"
                     @click="void openHomepage(entry.homepage)"
                   >
                     <ExternalLink class="h-3 w-3" aria-hidden="true" />

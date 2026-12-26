@@ -10,6 +10,7 @@ import {
   Square,
   Star,
   Trash2,
+  X,
 } from "@lucide/vue";
 import { useHost } from "@djoot-dev/all-the-things-sdk";
 import {
@@ -112,9 +113,18 @@ function logText(item: ManagedScript): string {
 
     <div
       v-if="scriptsState.error"
-      class="rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 font-mono text-xs text-status-error"
+      role="alert"
+      class="flex items-start justify-between gap-3 rounded-lg border border-status-error/40 bg-surface-elevated px-4 py-3 text-xs text-status-error"
     >
-      {{ scriptsState.error }}
+      <span class="min-w-0 font-mono break-words">{{ scriptsState.error }}</span>
+      <button
+        type="button"
+        class="shrink-0 rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+        aria-label="Dismiss error"
+        @click="scriptsState.error = ''"
+      >
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -125,8 +135,18 @@ function logText(item: ManagedScript): string {
           type="text"
           aria-label="Filter scripts"
           placeholder="Filter scripts..."
-          class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          class="w-full rounded-md border border-border-subtle bg-surface-elevated py-1.5 pr-7 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          @keydown.escape="query = ''"
         />
+        <button
+          v-if="query"
+          type="button"
+          class="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text-primary"
+          aria-label="Clear script filter"
+          @click="query = ''"
+        >
+          <X class="h-3 w-3" aria-hidden="true" />
+        </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-1">
@@ -198,11 +218,11 @@ function logText(item: ManagedScript): string {
         :key="item.script.id"
         class="overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated"
       >
-        <div class="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
             <button
               type="button"
-              class="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary"
               :title="item.expanded ? 'Collapse logs' : 'Expand logs'"
               :aria-label="`${item.expanded ? 'Collapse' : 'Expand'} logs for ${item.script.name}`"
               :aria-expanded="item.expanded"
@@ -278,8 +298,8 @@ function logText(item: ManagedScript): string {
           class="border-t border-border-subtle bg-term-bg px-4 py-2.5"
         >
           <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-text-muted">
-            <span class="font-mono">{{ item.script.preview }}</span>
-            <div class="flex items-center gap-2">
+            <span class="min-w-0 truncate font-mono" :title="item.script.preview">{{ item.script.preview }}</span>
+            <div class="flex shrink-0 items-center gap-2">
               <CopyButton
                 :text="logText(item)"
                 title="Copy logs"
