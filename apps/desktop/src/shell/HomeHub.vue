@@ -119,7 +119,7 @@ async function reloadPlugin(pluginId: string) {
         </div>
         <div class="mt-1.5 flex items-center gap-1.5 text-xs text-text-muted">
           <FolderGit2 class="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
-          <span class="truncate font-mono text-[11px]">{{ shell.workspace.path }}</span>
+          <span class="truncate font-mono text-[11px]" :title="shell.workspace.path">{{ shell.workspace.path }}</span>
         </div>
       </div>
 
@@ -194,7 +194,7 @@ async function reloadPlugin(pluginId: string) {
                 <div class="text-[11px] text-status-error/80">Failed to load</div>
               </div>
             </div>
-            <p class="mt-3 rounded-md border border-status-error/20 bg-surface-base p-2.5 font-mono text-[11px] text-text-muted">
+            <p class="mt-3 max-h-32 overflow-y-auto rounded-md border border-status-error/20 bg-surface-base p-2.5 font-mono text-[11px] break-words text-text-muted">
               {{ record.error }}
             </p>
           </div>
@@ -237,7 +237,7 @@ async function reloadPlugin(pluginId: string) {
                   </span>
                   <kbd
                     v-if="shortcutFor(record.manifest.id)"
-                    class="hidden rounded border border-border-subtle bg-surface-base px-1 py-0.5 font-mono text-[9px] text-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 sm:inline"
+                    class="hidden rounded border border-border-subtle bg-surface-base px-1 py-0.5 font-mono text-[9px] text-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 sm:inline"
                   >
                     {{ shortcutFor(record.manifest.id) }}
                   </kbd>

@@ -12,6 +12,7 @@ import {
 
 export const gitState = reactive({
   isRepo: true,
+  loaded: false,
   loading: false,
   busy: false,
   error: "" as string,
@@ -168,6 +169,7 @@ export async function refreshGit(): Promise<void> {
     if (statusRes.code !== 0) {
       if (/not a git repository/i.test(statusRes.stderr)) {
         gitState.isRepo = false;
+        gitState.loaded = true;
         gitState.status = { branch: "", ahead: 0, behind: 0, detached: false, files: [] };
         gitState.branches = [];
         gitState.commits = [];
@@ -195,6 +197,7 @@ export async function refreshGit(): Promise<void> {
     gitState.error = err instanceof Error ? err.message : String(err);
   } finally {
     gitState.loading = false;
+    gitState.loaded = true;
     updateHomeCard();
   }
 }
@@ -249,6 +252,16 @@ export const gitStashPop = (ref?: string) =>
 export async function loadDiff(path: string, staged: boolean): Promise<void> {
   const args = staged ? ["diff", "--cached", "--", path] : ["diff", "--", path];
   const res = await runGit(args);
+  if (res.code !== 0) {
+    const message = res.stderr.trim() || `git diff exited with code ${res.code}`;
+    gitState.error = message;
+    hostRef?.ui.notify({
+      level: "error",
+      title: `Could not load diff for ${path}`,
+      body: message,
+    });
+    return;
+  }
   gitState.selectedDiff = {
     path,
     staged,

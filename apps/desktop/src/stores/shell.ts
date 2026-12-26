@@ -70,6 +70,8 @@ export const APP_THEME_LABELS: Record<AppTheme, string> = Object.fromEntries(
 export interface ToastMessage extends NotifyOptions {
   id: number;
   pluginId: string;
+  durationMs: number;
+  paused: boolean;
 }
 
 export interface WorkspaceEntry {
@@ -166,6 +168,7 @@ export const useShellStore = defineStore("shell", () => {
   const pluginsDir = ref("");
 
   const themeListeners = new Set<(next: string) => void>();
+  const toastTimers = new Map<number, { timerId: number; startedAt: number; remainingMs: number }>();
   let nextToastId = 1;
 
   function applyTheme(next: AppTheme) {
@@ -215,13 +218,39 @@ export const useShellStore = defineStore("shell", () => {
     return () => themeListeners.delete(cb);
   }
 
+  function scheduleToastDismiss(id: number, delayMs: number) {
+    const existing = toastTimers.get(id);
+    if (existing) window.clearTimeout(existing.timerId);
+    const timerId = window.setTimeout(() => dismissToast(id), Math.max(0, delayMs));
+    toastTimers.set(id, { timerId, startedAt: Date.now(), remainingMs: Math.max(0, delayMs) });
+  }
+
   function pushToast(pluginId: string, opts: NotifyOptions) {
     const id = nextToastId++;
-    toasts.value.push({ id, pluginId, ...opts });
-    window.setTimeout(() => dismissToast(id), 4500);
+    const durationMs = opts.level === "error" ? 8000 : opts.level === "warn" ? 6000 : 4500;
+    toasts.value.push({ id, pluginId, durationMs, paused: false, ...opts });
+    scheduleToastDismiss(id, durationMs);
+  }
+
+  function setToastPaused(id: number, paused: boolean) {
+    const toast = toasts.value.find((t) => t.id === id);
+    const entry = toastTimers.get(id);
+    if (!toast || !entry || toast.paused === paused) return;
+    toast.paused = paused;
+    if (paused) {
+      window.clearTimeout(entry.timerId);
+      entry.remainingMs = Math.max(0, entry.remainingMs - (Date.now() - entry.startedAt));
+    } else {
+      scheduleToastDismiss(id, entry.remainingMs);
+    }
   }
 
   function dismissToast(id: number) {
+    const entry = toastTimers.get(id);
+    if (entry) {
+      window.clearTimeout(entry.timerId);
+      toastTimers.delete(id);
+    }
     toasts.value = toasts.value.filter((t) => t.id !== id);
   }
 
@@ -471,6 +500,7 @@ export const useShellStore = defineStore("shell", () => {
     markOnboardingCompleted,
     onThemeChange,
     pushToast,
+    setToastPaused,
     dismissToast,
     applyLoadedWorkspace,
     isPluginDisabled,

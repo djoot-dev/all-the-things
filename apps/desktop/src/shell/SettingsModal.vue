@@ -533,6 +533,14 @@ function onKeyDown(e: KeyboardEvent) {
       shell.openSettings();
     }
   } else if (e.key === "Escape" && shell.settingsOpen) {
+    if (
+      shell.pendingTrustPlugins.length > 0 ||
+      shell.commandPaletteOpen ||
+      shell.addPluginModalOpen ||
+      shell.onboardingOpen
+    ) {
+      return;
+    }
     close();
   }
 }
@@ -681,19 +689,19 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     <div class="space-y-2 min-w-0">
                       <div class="flex items-center gap-1.5">
                         <span
-                          class="h-4 w-4 rounded-sm border border-black/15"
+                          class="h-4 w-4 rounded-sm border border-border-subtle"
                           :style="{ backgroundColor: meta.swatches.base }"
                         />
                         <span
-                          class="h-4 w-4 rounded-sm border border-black/15"
+                          class="h-4 w-4 rounded-sm border border-border-subtle"
                           :style="{ backgroundColor: meta.swatches.elevated }"
                         />
                         <span
-                          class="h-4 w-4 rounded-sm border border-black/15"
+                          class="h-4 w-4 rounded-sm border border-border-subtle"
                           :style="{ backgroundColor: meta.swatches.accent }"
                         />
                         <span
-                          class="h-4 w-4 rounded-sm border border-black/15"
+                          class="h-4 w-4 rounded-sm border border-border-subtle"
                           :style="{ backgroundColor: meta.swatches.text }"
                         />
                       </div>
@@ -704,7 +712,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     </div>
                     <span
                       v-if="shell.theme === meta.id"
-                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-surface-base"
+                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg"
                     >
                       <Check class="h-3 w-3 stroke-[2.5]" />
                     </span>
@@ -1151,7 +1159,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
                     <button
                       v-if="updates.state === 'available'"
                       type="button"
-                      class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-surface-base transition-opacity hover:opacity-90"
+                      class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg transition-opacity hover:opacity-90"
                       @click="void updates.installUpdate()"
                     >
                       <Download class="h-3.5 w-3.5" />

@@ -32,7 +32,16 @@ export default definePlugin({
 
   activate(host) {
     setTerminalsHost(host);
-    host.ui.registerCommand("new-shell", () => {
+    host.ui.registerCommand("new-shell", async () => {
+      try {
+        await createTerminalTab(host, 120, 30);
+      } catch (err) {
+        host.ui.notify({
+          level: "error",
+          title: "Could not open new terminal",
+          body: err instanceof Error ? err.message : String(err),
+        });
+      }
       host.ui.navigate("terminals");
     });
     host.plugins.registerAction("open", async (args) => {

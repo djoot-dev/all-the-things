@@ -154,12 +154,21 @@ watch(
   },
 );
 
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "Escape" && outputMode.value) {
+    e.preventDefault();
+    closeOutputPane();
+  }
+}
+
 onMounted(() => {
+  window.addEventListener("keydown", onKeyDown);
   void refreshDocker();
   startPolling();
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeyDown);
   stopPolling();
   closeOutputPane();
 });
@@ -325,15 +334,18 @@ onBeforeUnmount(() => {
               <RotateCw class="h-3 w-3" :class="{ 'animate-spin': composeBusy === 'restart' }" />
               {{ composeBusy === "restart" ? "Restarting…" : "Restart" }}
             </button>
-            <button
-              type="button"
-              class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-subtle bg-surface-base px-2.5 text-xs font-medium text-status-error transition-colors hover:bg-status-error/10 disabled:opacity-50"
+            <ConfirmButton
               :disabled="composeBusy !== null"
-              @click="runComposeAction('down')"
+              confirm-label="Confirm Down"
+              title="Stop and remove all Compose stack containers and networks"
+              aria-label="Bring Compose stack down"
+              @confirm="runComposeAction('down')"
             >
-              <Square class="h-3 w-3" />
-              {{ composeBusy === "down" ? "Stopping…" : "Down" }}
-            </button>
+              <template #icon>
+                <Square class="h-3 w-3" />
+              </template>
+              <span>{{ composeBusy === "down" ? "Stopping…" : "Down" }}</span>
+            </ConfirmButton>
           </div>
         </div>
 

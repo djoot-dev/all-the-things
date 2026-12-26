@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ConfirmButton, PageHeader, ThemedSelect } from "@all-the-things/ui";
 import {
   Archive,
@@ -61,8 +61,20 @@ function diffLineClass(line: string): string {
   return "text-term-fg";
 }
 
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "Escape" && gitState.selectedDiff) {
+    e.preventDefault();
+    clearDiff();
+  }
+}
+
 onMounted(() => {
+  window.addEventListener("keydown", onKeyDown);
   void refreshGit();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeyDown);
 });
 </script>
 
@@ -140,7 +152,14 @@ onMounted(() => {
     </div>
 
     <div
-      v-if="!gitState.isRepo"
+      v-if="gitState.loading && !gitState.loaded"
+      class="rounded-lg border border-border-subtle bg-surface-elevated p-6 text-center text-xs text-text-muted"
+    >
+      Loading repository status...
+    </div>
+
+    <div
+      v-else-if="!gitState.isRepo"
       class="rounded-lg border border-border-subtle bg-surface-elevated p-6 text-center text-xs text-text-muted"
     >
       This workspace is not initialized as a Git repository.
@@ -155,7 +174,7 @@ onMounted(() => {
           v-model="commitMessage"
           type="text"
           aria-label="Commit message"
-          placeholder="Commit message (stages required)"
+          placeholder="Commit message (stage changes first)"
           class="flex-1 rounded-md border border-border-subtle bg-surface-base px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
         />
         <button
@@ -242,7 +261,9 @@ onMounted(() => {
             >
               <button
                 type="button"
-                class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                class="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
+                :disabled="file.untracked"
+                :title="file.untracked ? 'Untracked file (stage to preview diff)' : `View diff for ${file.path}`"
                 @click="!file.untracked && loadDiff(file.path, false)"
               >
                 <span
@@ -255,7 +276,7 @@ onMounted(() => {
                         : 'text-status-warn'
                   "
                 >
-                  {{ file.untracked ? "U" : file.worktreeStatus }}
+                  {{ file.untracked ? "?" : file.worktreeStatus }}
                 </span>
                 <span class="truncate font-mono text-text-primary">{{ file.path }}</span>
               </button>
@@ -301,6 +322,7 @@ onMounted(() => {
           <button
             type="button"
             class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+            title="Close diff preview (Esc)"
             aria-label="Close diff preview"
             @click="clearDiff()"
           >

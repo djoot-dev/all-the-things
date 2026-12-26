@@ -1,22 +1,36 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { ShieldAlert, ShieldCheck, X } from "@lucide/vue";
 import { PRIVILEGED_CAPABILITIES } from "../core/plugin-trust";
 import { useShellStore } from "../stores/shell";
 
 const shell = useShellStore();
 const busy = ref(false);
+const error = ref<string | null>(null);
 
 const current = computed(() => shell.pendingTrustPlugins[0] ?? null);
+
+watch(current, () => {
+  error.value = null;
+});
 
 async function approve() {
   const item = current.value;
   if (!item || busy.value) return;
   busy.value = true;
+  error.value = null;
   try {
     await item.onApprove();
-  } finally {
     shell.pendingTrustPlugins = shell.pendingTrustPlugins.slice(1);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    error.value = message;
+    shell.pushToast("shell", {
+      level: "error",
+      title: `Failed to activate "${item.discovered.manifest.name}"`,
+      body: message,
+    });
+  } finally {
     busy.value = false;
   }
 }
@@ -24,9 +38,21 @@ async function approve() {
 function decline() {
   const item = current.value;
   if (!item || busy.value) return;
+  error.value = null;
   item.onDecline();
   shell.pendingTrustPlugins = shell.pendingTrustPlugins.slice(1);
 }
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === "Escape" && current.value && !busy.value) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    decline();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKeyDown, true));
+onUnmounted(() => window.removeEventListener("keydown", onKeyDown, true));
 </script>
 
 <template>
@@ -55,8 +81,9 @@ function decline() {
           </div>
           <button
             type="button"
-            class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary"
+            class="rounded p-1 text-text-muted hover:bg-surface-hover hover:text-text-primary disabled:opacity-40"
             aria-label="Keep plugin disabled"
+            :disabled="busy"
             @click="decline"
           >
             <X class="h-4 w-4" aria-hidden="true" />
@@ -84,10 +111,21 @@ function decline() {
               {{ cap }}
             </span>
           </div>
-          <div class="mt-2.5 truncate font-mono text-[10px] text-text-muted">
+          <div
+            class="mt-2.5 truncate font-mono text-[10px] text-text-muted"
+            :title="current.discovered.dirPath"
+          >
             {{ current.discovered.dirPath }}
           </div>
         </div>
+
+        <p
+          v-if="error"
+          role="alert"
+          class="rounded-md border border-status-error/30 bg-status-error/10 px-3 py-2 text-xs text-status-error"
+        >
+          {{ error }}
+        </p>
 
         <div class="flex items-center justify-end gap-2 pt-1">
           <button

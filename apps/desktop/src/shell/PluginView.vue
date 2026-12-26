@@ -56,15 +56,18 @@ async function enablePlugin(id: string) {
   >
     <AlertTriangle class="h-6 w-6 text-status-error" />
     <h2 class="text-base font-medium text-text-primary">{{ record.manifest.name }} failed to load</h2>
-    <p class="max-w-md font-mono text-xs text-text-muted">{{ record.error }}</p>
-    <button
-      type="button"
-      class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary hover:bg-surface-hover"
-      @click="runtime.registry.reload(record.manifest.id)"
-    >
-      <RotateCw class="h-3.5 w-3.5" />
-      <span>Reload</span>
-    </button>
+    <p class="max-h-40 max-w-md overflow-y-auto font-mono text-xs break-words text-text-muted">{{ record.error }}</p>
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary hover:bg-surface-hover"
+        @click="runtime.registry.reload(record.manifest.id)"
+      >
+        <RotateCw class="h-3.5 w-3.5" />
+        <span>Reload</span>
+      </button>
+      <RouterLink to="/" class="text-xs text-accent hover:underline">Back to Home Hub</RouterLink>
+    </div>
   </div>
 
   <PluginSlot
